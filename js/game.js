@@ -65,8 +65,8 @@ const GAME_CONFIG = {
         baseInterval: 2000,
         minInterval: 400,
         baseCount: 1,
-        maxCount: 8,
-        eliteChance: 0.15,
+        maxCount: 4,
+        eliteChance: 0.06,
         bossInterval: 60000,
     },
 

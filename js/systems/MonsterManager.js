@@ -102,6 +102,7 @@ class MonsterManager {
             }
 
             const monster = new Monster(this.scene, pos.x, pos.y, type, difficulty);
+            monster.state = 'chase'; // 生成后立即追踪玩家
             this.monsters.push(monster);
         }
     }
@@ -144,35 +145,23 @@ class MonsterManager {
     }
 
     /**
-     * 获取生成位置（在地图边缘，避开玩家）
+     * 获取生成位置（在玩家视野内随机位置）
      */
     getSpawnPosition(playerPos) {
-        const margin = 100;
-        const mapW = GAME_CONFIG.mapWidth;
-        const mapH = GAME_CONFIG.mapHeight;
+        const viewW = GAME_CONFIG.width;
+        const viewH = GAME_CONFIG.height;
+        const margin = 50;
 
-        // 随机选择地图四边之一
-        const side = Phaser.Math.Between(0, 3);
-        let x, y;
+        // 在玩家视野范围内随机生成
+        const halfW = viewW / 2 - margin;
+        const halfH = viewH / 2 - margin;
 
-        switch (side) {
-            case 0: // 上
-                x = Phaser.Math.Between(margin, mapW - margin);
-                y = margin;
-                break;
-            case 1: // 下
-                x = Phaser.Math.Between(margin, mapW - margin);
-                y = mapH - margin;
-                break;
-            case 2: // 左
-                x = margin;
-                y = Phaser.Math.Between(margin, mapH - margin);
-                break;
-            case 3: // 右
-                x = mapW - margin;
-                y = Phaser.Math.Between(margin, mapH - margin);
-                break;
-        }
+        let x = playerPos.x + Phaser.Math.Between(-halfW, halfW);
+        let y = playerPos.y + Phaser.Math.Between(-halfH, halfH);
+
+        // 确保不超出地图边界
+        x = Phaser.Math.Clamp(x, margin, GAME_CONFIG.mapWidth - margin);
+        y = Phaser.Math.Clamp(y, margin, GAME_CONFIG.mapHeight - margin);
 
         return { x, y };
     }

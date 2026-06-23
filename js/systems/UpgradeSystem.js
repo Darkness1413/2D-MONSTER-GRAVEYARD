@@ -6,10 +6,10 @@
 
 // ─── 稀有度定义 ─────────────────────────────────
 const RARITY = {
-    common:    { name: '普通', color: '#aaaaaa', border: '#666666', luckWeight: 60 },
+    common:    { name: '普通', color: '#aaaaaa', border: '#666666', luckWeight: 65 },
     rare:      { name: '稀有', color: '#4fc3f7', border: '#2196f3', luckWeight: 25 },
-    epic:      { name: '史诗', color: '#ab47bc', border: '#9c27b0', luckWeight: 12 },
-    legendary: { name: '传说', color: '#ffd700', border: '#ff9800', luckWeight: 3 },
+    epic:      { name: '史诗', color: '#ab47bc', border: '#9c27b0', luckWeight: 6 },
+    legendary: { name: '传说', color: '#ffd700', border: '#ff9800', luckWeight: 1 },
 };
 
 // ─── 升级选项池 ─────────────────────────────────
@@ -175,8 +175,8 @@ class UpgradeSystem {
 
         for (const [key, rarity] of Object.entries(RARITY)) {
             // 幸运值对高级稀有度加成更大
-            const luckMultiplier = key === 'legendary' ? 1 + luck * 0.02 :
-                                   key === 'epic' ? 1 + luck * 0.015 :
+            const luckMultiplier = key === 'legendary' ? 1 + luck * 0.04 :
+                                   key === 'epic' ? 1 + luck * 0.025 :
                                    key === 'rare' ? 1 + luck * 0.01 :
                                    1; // 普通不受幸运影响
             weights[key] = rarity.luckWeight * luckMultiplier;
