@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>怪物猎场 - 2D 打怪休闲游戏</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div id="game-container"></div>
+
+    <!-- 升级选项 UI -->
+    <div id="upgrade-overlay" class="hidden">
+        <div id="upgrade-panel">
+            <h2>⬆️ 升级了！选择一项强化</h2>
+            <div id="upgrade-options"></div>
+        </div>
+    </div>
+
+    <!-- Phaser 3 -->
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
+
+    <!-- 游戏模块 -->
+    <script src="js/entities/Projectile.js"></script>
+    <script src="js/entities/Attack.js"></script>
+    <script src="js/entities/Player.js"></script>
+    <script src="js/entities/Monster.js"></script>
+    <script src="js/systems/MonsterManager.js"></script>
+    <script src="js/systems/UpgradeSystem.js"></script>
+    <script src="js/scenes/BootScene.js"></script>
+    <script src="js/scenes/MenuScene.js"></script>
+    <script src="js/scenes/GameScene.js"></script>
+    <script src="js/scenes/GameOverScene.js"></script>
+    <script src="js/game.js"></script>
+</body>
+</html>
