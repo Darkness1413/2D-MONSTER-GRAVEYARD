@@ -65,8 +65,8 @@ const GAME_CONFIG = {
 
     // 怪物生成规则
     spawn: {
-        baseInterval: 2000,
-        minInterval: 400,
+        baseInterval: 4000,
+        minInterval: 1200,
         baseCount: 1,
         maxCount: 2,
         eliteChance: 0.08,
@@ -77,8 +77,8 @@ const GAME_CONFIG = {
 
     // 难度系数
     difficulty: {
-        timeFactor: 0.00005,
-        levelFactor: 0.12,
+        timeFactor: 0.00002,
+        levelFactor: 0.06,
     }
 };
 

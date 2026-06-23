@@ -53,8 +53,8 @@ class MonsterManager {
         const level = this.scene.player.level;
         const time = this.gameTime;
 
-        let interval = base * Math.pow(0.92, level - 1);
-        interval *= Math.pow(0.95, time / 60000);
+        let interval = base * Math.pow(0.96, level - 1);
+        interval *= Math.pow(0.97, time / 60000);
         return Math.max(min, interval);
     }
 
