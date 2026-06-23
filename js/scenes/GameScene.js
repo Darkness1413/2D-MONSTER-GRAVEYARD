@@ -13,6 +13,7 @@ class GameScene extends Phaser.Scene {
 
         // 投射物列表
         this.projectiles = [];
+        this.enemyProjectiles = [];
 
         // 生命恢复球列表
         this.healthOrbs = [];
@@ -52,7 +53,7 @@ class GameScene extends Phaser.Scene {
             callback: () => this.gameOver(true),
         });
 
-        this.monsterManager.bossTimer = GAME_CONFIG.spawn.bossInterval;
+        // BOSS 由 MonsterManager 根据剩余时间自动触发
     }
 
     createMap() {
@@ -267,12 +268,11 @@ class GameScene extends Phaser.Scene {
      * 更新投射物 & 碰撞检测
      */
     updateProjectiles(time, delta) {
+        // 玩家投射物 → 打怪物
         for (const proj of this.projectiles) {
             if (!proj.alive) continue;
-
             proj.update(time, delta);
 
-            // 碰撞检测
             const monsters = this.monsterManager.getAliveMonsters();
             for (const m of monsters) {
                 if (!m.alive) continue;
@@ -286,9 +286,28 @@ class GameScene extends Phaser.Scene {
                 }
             }
         }
-
-        // 清理已销毁的投射物
         this.projectiles = this.projectiles.filter(p => p.alive);
+    }
+
+    /**
+     * 更新敌方投射物 → 打玩家
+     */
+    updateEnemyProjectiles(time, delta) {
+        for (const proj of this.enemyProjectiles) {
+            if (!proj.alive) continue;
+            proj.update(time, delta);
+
+            const px = this.player.sprite.x;
+            const py = this.player.sprite.y;
+            const dist = Phaser.Math.Distance.Between(
+                proj.sprite.x, proj.sprite.y, px, py
+            );
+            if (dist < 20) {
+                this.player.takeDamage(proj.damage);
+                proj.destroy();
+            }
+        }
+        this.enemyProjectiles = this.enemyProjectiles.filter(p => p.alive);
     }
 
     showUpgradeOptions() {
@@ -304,6 +323,7 @@ class GameScene extends Phaser.Scene {
         this.player.update(time, delta);
         this.monsterManager.update(time, delta);
         this.updateProjectiles(time, delta);
+        this.updateEnemyProjectiles(time, delta);
         this.updateHealthOrbs();
         this.updateHUD();
     }
@@ -329,6 +349,7 @@ class GameScene extends Phaser.Scene {
         if (this.monsterManager) this.monsterManager.destroy();
         if (this.upgradeSystem) this.upgradeSystem.destroy();
         for (const p of this.projectiles) p.destroy();
+        for (const p of this.enemyProjectiles) p.destroy();
         for (const o of this.healthOrbs) {
             if (o.sprite) o.sprite.destroy();
             if (o.glow) o.glow.destroy();

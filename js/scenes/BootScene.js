@@ -26,6 +26,7 @@ class BootScene extends Phaser.Scene {
 
         // 投射物纹理
         this.createCircleTexture('projectile', 16, 0x4fc3f7);
+        this.createCircleTexture('enemy_projectile', 16, 0xff0040);
 
         this.scene.start('MenuScene');
     }

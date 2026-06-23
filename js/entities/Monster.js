@@ -1,7 +1,8 @@
 /**
  * Monster 怪物基类
- * 支持类型：normal / elite / boss
- * 死亡时概率掉落生命恢复球
+ * - 进入视野后永久追踪玩家
+ * - BOSS 拥有远程攻击
+ * - 死亡时概率掉落生命恢复球
  */
 class Monster {
     constructor(scene, x, y, type, difficultyMultiplier) {
@@ -9,10 +10,9 @@ class Monster {
         this.type = type;
         this.alive = true;
 
-        // 读取基础配置
         const config = GAME_CONFIG.monsters[type];
 
-        // 应用难度系数
+        // 属性（应用难度系数）
         this.maxHp = Math.round(config.hp * difficultyMultiplier);
         this.hp = this.maxHp;
         this.damage = Math.round(config.damage * difficultyMultiplier);
@@ -20,21 +20,25 @@ class Monster {
         this.expReward = Math.round(config.expReward * difficultyMultiplier);
         this.chaseRange = config.chaseRange;
 
-        // 创建精灵
+        // 精灵
         this.sprite = scene.physics.add.sprite(x, y, `monster_${type}`);
         this.sprite.setCircle(config.radius);
         this.sprite.setCollideWorldBounds(true);
         this.sprite.setDepth(8);
         this.sprite.owner = this;
 
-        // 行为状态
+        // 行为
         this.state = 'wander';
+        this.hasBeenSeen = false;       // 是否被玩家看到过
         this.wanderTimer = 0;
         this.wanderDirection = Phaser.Math.Between(0, 360);
 
-        // 攻击冷却
+        // 近战冷却
         this.attackCooldown = type === 'boss' ? 800 : 1000;
         this.lastAttackTime = 0;
+
+        // BOSS 远程攻击
+        this.lastRangedAttackTime = 0;
 
         // 生命条
         this.hpBar = scene.add.graphics();
@@ -50,25 +54,51 @@ class Monster {
             player.sprite.x, player.sprite.y
         );
 
-        if (dist <= this.chaseRange) {
+        // 检测是否进入玩家视野
+        this.checkSeenByPlayer();
+
+        // 状态决定
+        if (this.hasBeenSeen || dist <= this.chaseRange) {
             this.state = 'chase';
         } else {
             this.state = 'wander';
         }
 
+        // 执行行为
         if (this.state === 'chase') {
             this.chasePlayer(player);
         } else {
             this.wander(time, delta);
         }
 
-        // 碰撞伤害
+        // 近战碰撞伤害
         if (dist <= 30 && time - this.lastAttackTime >= this.attackCooldown) {
             this.lastAttackTime = time;
             player.takeDamage(this.damage);
         }
 
+        // BOSS 远程攻击
+        if (this.type === 'boss') {
+            this.tryRangedAttack(time, dist);
+        }
+
         this.updateHpBar();
+    }
+
+    /**
+     * 检测是否在玩家视野内
+     */
+    checkSeenByPlayer() {
+        if (this.hasBeenSeen) return;
+
+        const cam = this.scene.cameras.main;
+        const sx = this.sprite.x - cam.scrollX;
+        const sy = this.sprite.y - cam.scrollY;
+
+        if (sx >= -50 && sx <= GAME_CONFIG.width + 50 &&
+            sy >= -50 && sy <= GAME_CONFIG.height + 50) {
+            this.hasBeenSeen = true;
+        }
     }
 
     chasePlayer(player) {
@@ -96,93 +126,105 @@ class Monster {
         );
     }
 
+    /**
+     * BOSS 远程攻击
+     */
+    tryRangedAttack(time, distToPlayer) {
+        const bossConfig = GAME_CONFIG.monsters.boss;
+        if (distToPlayer > bossConfig.rangedAttackRange) return;
+        if (time - this.lastRangedAttackTime < bossConfig.rangedCooldown) return;
+
+        this.lastRangedAttackTime = time;
+
+        const player = this.scene.player;
+        const angle = Phaser.Math.Angle.Between(
+            this.sprite.x, this.sprite.y,
+            player.sprite.x, player.sprite.y
+        );
+
+        // 发射 3 发扇形弹幕
+        const spread = 0.25; // 弧度间隔
+        for (let i = -1; i <= 1; i++) {
+            const proj = new EnemyProjectile(
+                this.scene,
+                this.sprite.x, this.sprite.y,
+                angle + i * spread,
+                {
+                    speed: 180,
+                    damage: bossConfig.rangedDamage,
+                    maxDistance: bossConfig.rangedAttackRange + 100,
+                }
+            );
+            this.scene.enemyProjectiles.push(proj);
+        }
+
+        // 发射特效
+        this.scene.tweens.add({
+            targets: this.sprite,
+            scaleX: 1.2,
+            scaleY: 1.2,
+            duration: 100,
+            yoyo: true,
+        });
+    }
+
     takeDamage(damage) {
         if (!this.alive) return;
 
         this.hp -= damage;
 
-        // 伤害数字
         const text = this.scene.add.text(
-            this.sprite.x,
-            this.sprite.y - 20,
+            this.sprite.x, this.sprite.y - 20,
             `-${damage}`,
             {
-                fontSize: '14px',
-                fontFamily: 'Arial',
-                color: '#ffffff',
-                fontStyle: 'bold',
-                stroke: '#000',
-                strokeThickness: 2,
+                fontSize: '14px', fontFamily: 'Arial', color: '#ffffff',
+                fontStyle: 'bold', stroke: '#000', strokeThickness: 2,
             }
         );
         text.setOrigin(0.5);
         text.setDepth(20);
-
         this.scene.tweens.add({
             targets: text,
-            y: text.y - 25,
-            alpha: 0,
-            duration: 500,
+            y: text.y - 25, alpha: 0, duration: 500,
             onComplete: () => text.destroy(),
         });
 
-        // 受击闪白
         this.sprite.setTint(0xffffff);
         this.scene.time.delayedCall(100, () => {
             if (this.alive) this.sprite.clearTint();
         });
 
-        if (this.hp <= 0) {
-            this.die();
-        }
+        if (this.hp <= 0) this.die();
     }
 
     die() {
         this.alive = false;
 
-        // 给玩家经验
         this.scene.player.gainExp(this.expReward);
         this.scene.player.killCount++;
-
-        // 掉落生命恢复球（根据怪物类型决定概率和数量）
         this.dropHealthOrbs();
 
-        // 死亡特效
         this.scene.tweens.add({
             targets: this.sprite,
-            scaleX: 0,
-            scaleY: 0,
-            alpha: 0,
-            duration: 200,
-            onComplete: () => {
-                this.sprite.destroy();
-            }
+            scaleX: 0, scaleY: 0, alpha: 0, duration: 200,
+            onComplete: () => this.sprite.destroy(),
         });
-
         this.hpBar.destroy();
     }
 
-    /**
-     * 掉落生命恢复球
-     */
     dropHealthOrbs() {
         const dropChance = this.type === 'boss' ? 1.0 :
                           this.type === 'elite' ? 0.6 : 0.2;
-
         const count = this.type === 'boss' ? 5 :
                      this.type === 'elite' ? 2 : 1;
-
-        // 幸运加成：增加掉落概率
         const luckBonus = this.scene.player.luck * 0.01;
         const finalChance = Math.min(1, dropChance + luckBonus);
 
         if (Math.random() < finalChance) {
             for (let i = 0; i < count; i++) {
-                const offsetX = Phaser.Math.Between(-20, 20);
-                const offsetY = Phaser.Math.Between(-20, 20);
                 this.scene.spawnHealthOrb(
-                    this.sprite.x + offsetX,
-                    this.sprite.y + offsetY
+                    this.sprite.x + Phaser.Math.Between(-20, 20),
+                    this.sprite.y + Phaser.Math.Between(-20, 20)
                 );
             }
         }
@@ -190,7 +232,6 @@ class Monster {
 
     updateHpBar() {
         this.hpBar.clear();
-
         const config = GAME_CONFIG.monsters[this.type];
         const barWidth = config.radius * 2;
         const x = this.sprite.x - barWidth / 2;

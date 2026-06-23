@@ -57,6 +57,9 @@ const GAME_CONFIG = {
             radius: 32,
             color: 0xff0040,
             chaseRange: 300,
+            rangedAttackRange: 250,  // 远程攻击范围
+            rangedCooldown: 2000,    // 远程攻击冷却
+            rangedDamage: 15,        // 远程攻击伤害
         }
     },
 
@@ -65,8 +68,10 @@ const GAME_CONFIG = {
         baseInterval: 2000,
         minInterval: 400,
         baseCount: 1,
-        maxCount: 4,
-        eliteChance: 0.06,
+        maxCount: 2,
+        eliteChance: 0.08,
+        eliteMinTime: 60000,    // 精英怪最少60秒后出现
+        bossLastMinute: true,   // BOSS只在最后一分钟出现
         bossInterval: 60000,
     },
 
