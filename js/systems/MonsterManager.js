@@ -12,7 +12,7 @@ class MonsterManager {
         this._aliveCacheFrame = -1;
         this.chest = null;
         this.chestSpawnCount = 0;
-        this.chestSpawnTimes = [60000, 180000]; // 1分钟和3分钟各一个
+        this.chestSpawnTimes = [60000, 120000, 180000]; // 每分钟一个宝箱
         this.spawnTimer = 0;
         this.bossSpawned = false;
         this.bossAlive = false;
@@ -29,11 +29,13 @@ class MonsterManager {
 
         const difficulty = this.getDifficultyMultiplier();
 
-        // 常规怪物生成
+        // 常规怪物生成（BOSS出现后大幅降低频率）
         this.spawnTimer -= delta;
         if (this.spawnTimer <= 0) {
             this.spawnWave(difficulty);
-            this.spawnTimer = this.getSpawnInterval();
+            this.spawnTimer = this.bossAlive
+                ? this.getSpawnInterval() * 4   // BOSS战时频率降至1/4
+                : this.getSpawnInterval();
         }
 
         // 宝箱生成：1分钟和3分钟各一个
