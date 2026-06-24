@@ -208,10 +208,12 @@ class UpgradeSystem {
     selectOptions(player) {
         const pool = getUpgradePool(player);
 
-        // 给每个选项加权重：攻击升级 x2，属性增强 x0.6
+        // 给每个选项加权重：攻击升级 x2，解锁新攻击 x1，属性增强 x0.6
         for (const opt of pool) {
-            if (opt.id.startsWith('upgrade_attack_') || opt.id.startsWith('unlock_attack_')) {
+            if (opt.id.startsWith('upgrade_attack_')) {
                 opt._weight = 2.0;
+            } else if (opt.id.startsWith('unlock_attack_')) {
+                opt._weight = 1.0;
             } else {
                 opt._weight = 0.6;
             }
