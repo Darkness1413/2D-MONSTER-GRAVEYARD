@@ -116,20 +116,33 @@ class MonsterManager {
     }
 
     /**
-     * 生成位置：玩家视野内随机位置
+     * 生成位置：玩家视野内，且与玩家保持一定距离
      */
     getSpawnPosition(playerPos) {
         const halfW = GAME_CONFIG.width / 2 - 60;
         const halfH = GAME_CONFIG.height / 2 - 60;
         const margin = 50;
+        const minDist = 180;  // 离玩家最少距离
 
-        let x = playerPos.x + Phaser.Math.Between(-halfW, halfW);
-        let y = playerPos.y + Phaser.Math.Between(-halfH, halfH);
+        for (let i = 0; i < 20; i++) {
+            let x = playerPos.x + Phaser.Math.Between(-halfW, halfW);
+            let y = playerPos.y + Phaser.Math.Between(-halfH, halfH);
 
-        x = Phaser.Math.Clamp(x, margin, GAME_CONFIG.mapWidth - margin);
-        y = Phaser.Math.Clamp(y, margin, GAME_CONFIG.mapHeight - margin);
+            x = Phaser.Math.Clamp(x, margin, GAME_CONFIG.mapWidth - margin);
+            y = Phaser.Math.Clamp(y, margin, GAME_CONFIG.mapHeight - margin);
 
-        return { x, y };
+            const dist = Phaser.Math.Distance.Between(playerPos.x, playerPos.y, x, y);
+            if (dist >= minDist) {
+                return { x, y };
+            }
+        }
+
+        // 兜底：视野边缘随机位置
+        const angle = Math.random() * Math.PI * 2;
+        return {
+            x: Phaser.Math.Clamp(playerPos.x + Math.cos(angle) * minDist, margin, GAME_CONFIG.mapWidth - margin),
+            y: Phaser.Math.Clamp(playerPos.y + Math.sin(angle) * minDist, margin, GAME_CONFIG.mapHeight - margin),
+        };
     }
 
     getAliveMonsters() {
