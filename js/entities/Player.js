@@ -27,6 +27,7 @@ class Player {
 
         // ── 受击 ──
         this.isInvincible = false;
+        this._shieldInvincible = false;
 
         // ── 回血计时 ──
         this.regenAccumulator = 0;
@@ -167,7 +168,7 @@ class Player {
      * 受到伤害
      */
     takeDamage(damage) {
-        if (this.isInvincible) return;
+        if (this.isInvincible || this._shieldInvincible) return;
 
         // 护甲减伤（最多80%）
         const reduction = Math.min(this.armor / 100, 0.8);

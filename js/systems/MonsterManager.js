@@ -125,6 +125,7 @@ class MonsterManager {
     }
 
     spawnChest() {
+        if (this.chest) this.chest.destroy();
         const pos = this.getRandomMapPosition();
         this.chest = new Chest(this.scene, pos.x, pos.y);
 

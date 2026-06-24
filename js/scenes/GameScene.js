@@ -415,7 +415,7 @@ class GameScene extends Phaser.Scene {
                 icon: entry.icon,
                 name: `${entry.name} 大幅强化`,
                 desc: `${entry.name} 直接提升3级`,
-                valueText: `Lv.${attack.level} → Lv.${attack.level + 3}`,
+                valueText: `Lv.${attack.level} → Lv.${Math.min(attack.level + 3, attack.maxLevel)}`,
                 apply: (p) => {
                     for (let i = 0; i < 3; i++) p.upgradeAttack(attack.id);
                 },

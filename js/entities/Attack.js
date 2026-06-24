@@ -787,7 +787,7 @@ class MeteorStorm extends Attack {
             const m = targets[i];
             // 延迟落下，形成流星雨效果
             this.scene.time.delayedCall(i * 150, () => {
-                if (!m.alive) return;
+                if (!m.alive || !m.sprite || !m.sprite.active) return;
                 this.dropMeteor(m.sprite.x, m.sprite.y);
             });
         }
@@ -873,9 +873,10 @@ class VampiricAura extends Attack {
         this.lastFireTime = time;
 
         let totalDrained = 0;
+        const dmg = this.getEffectiveDamage();
         for (const m of inRange) {
-            m.takeDamage(this.getEffectiveDamage());
-            totalDrained += this.getEffectiveDamage();
+            m.takeDamage(dmg);
+            totalDrained += dmg;
         }
 
         // 吸血恢复（造成伤害的30%）
@@ -897,7 +898,7 @@ class VampiricAura extends Attack {
 
         // 吸血数字
         const text = this.scene.add.text(px, py - 35, `+${heal} HP`, {
-            fontSize: '16px', fontFamily: 'Arial', color: '#ff4444',
+            fontSize: '16px', fontFamily: 'Arial', color: '#4ecca3',
             fontStyle: 'bold', stroke: '#000', strokeThickness: 2,
         });
         text.setOrigin(0.5).setDepth(20);
@@ -950,9 +951,10 @@ class ShieldPulse extends Attack {
     }
 
     fire(time) {
+        if (this.shieldActive) return; // 防止重复激活
         this.lastFireTime = time;
         this.shieldActive = true;
-        this.player.isInvincible = true;
+        this.player._shieldInvincible = true;
 
         // 护盾图形
         this.shieldGfx = this.scene.add.graphics();
@@ -975,7 +977,7 @@ class ShieldPulse extends Attack {
         // 持续时间结束后关闭
         this.scene.time.delayedCall(this.getShieldDuration(), () => {
             this.shieldActive = false;
-            this.player.isInvincible = false;
+            this.player._shieldInvincible = false;
             if (this.shieldGfx) {
                 this.shieldGfx.destroy();
                 this.shieldGfx = null;
@@ -995,7 +997,7 @@ class ShieldPulse extends Attack {
 
     destroy() {
         this.shieldActive = false;
-        this.player.isInvincible = false;
+        this.player._shieldInvincible = false;
         if (this.shieldGfx) {
             this.shieldGfx.destroy();
             this.shieldGfx = null;
