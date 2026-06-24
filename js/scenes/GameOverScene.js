@@ -14,7 +14,7 @@ class GameOverScene extends Phaser.Scene {
         const bg = this.add.rectangle(cx, cy, GAME_CONFIG.width, GAME_CONFIG.height, 0x000000, 0.8);
 
         // 结果标题
-        const titleText = data.isVictory ? '🎉 胜利！' : '💀 游戏结束';
+        const titleText = data.isVictory ? '🎉 BOSS 已击杀！胜利！' : '💀 游戏结束';
         const titleColor = data.isVictory ? '#ffd700' : '#e94560';
 
         const title = this.add.text(cx, cy - 130, titleText, {

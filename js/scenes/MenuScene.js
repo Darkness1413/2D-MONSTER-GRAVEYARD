@@ -68,7 +68,7 @@ class MenuScene extends Phaser.Scene {
             '击杀怪物掉落生命球，靠近自动拾取',
             '升级选择属性 / 解锁新攻击 / 提升幸运值',
             '🍀 幸运越高，越容易出现高级技能！',
-            '存活 5 分钟即为胜利！',
+            '🐉 击杀 BOSS 即可获胜！',
         ];
 
         helpTexts.forEach((text, i) => {

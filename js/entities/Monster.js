@@ -37,7 +37,7 @@ class Monster {
         this.attackCooldown = type === 'boss' ? 800 : 1000;
         this.lastAttackTime = 0;
 
-        // BOSS 远程攻击
+        // 远程攻击（BOSS + 远程小怪）
         this.lastRangedAttackTime = 0;
         this.lastRingAttackTime = 0;
 
@@ -78,8 +78,8 @@ class Monster {
             player.takeDamage(this.damage);
         }
 
-        // BOSS 远程攻击
-        if (this.type === 'boss') {
+        // 远程攻击（BOSS + 远程小怪）
+        if (this.type === 'boss' || this.type === 'ranged') {
             this.tryRangedAttack(time, dist);
         }
 
@@ -128,10 +128,40 @@ class Monster {
     }
 
     /**
-     * BOSS 远程攻击（扇形 + 环形）
+     * 远程攻击（BOSS：扇形+环形，远程小怪：单发）
      */
     tryRangedAttack(time, distToPlayer) {
-        const bossConfig = GAME_CONFIG.monsters.boss;
+        const config = GAME_CONFIG.monsters[this.type];
+
+        // 远程小怪：单发攻击
+        if (this.type === 'ranged') {
+            if (distToPlayer > config.rangedAttackRange) return;
+            if (time - this.lastRangedAttackTime < config.rangedCooldown) return;
+            this.lastRangedAttackTime = time;
+
+            const player = this.scene.player;
+            const angle = Phaser.Math.Angle.Between(
+                this.sprite.x, this.sprite.y,
+                player.sprite.x, player.sprite.y
+            );
+
+            const proj = new EnemyProjectile(this.scene, this.sprite.x, this.sprite.y, angle, {
+                speed: 160,
+                damage: config.rangedDamage,
+                maxDistance: config.rangedAttackRange + 80,
+            });
+            this.scene.enemyProjectiles.push(proj);
+
+            this.scene.tweens.add({
+                targets: this.sprite,
+                scaleX: 1.15, scaleY: 1.15,
+                duration: 80, yoyo: true,
+            });
+            return;
+        }
+
+        // ── BOSS 攻击 ──
+        const bossConfig = config;
 
         // 扇形弹幕：向玩家方向发射3发
         if (distToPlayer <= bossConfig.rangedAttackRange &&

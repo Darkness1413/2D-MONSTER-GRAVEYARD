@@ -42,6 +42,11 @@ function getUpgradePool(player) {
         desc: '提升幸运值，增加高级选项概率', valueText: `幸运 +5`,
         apply: (p) => { p.luck += 5; },
     });
+    pool.push({
+        id: 'atkspd_up', rarity: 'common', icon: '⚡', name: '疾风之力',
+        desc: '提升所有攻击速度', valueText: `攻速 +8%`,
+        apply: (p) => { p.attackSpeedBonus += 8; },
+    });
 
     // ── 稀有选项 ──
     pool.push({
@@ -58,6 +63,11 @@ function getUpgradePool(player) {
         id: 'rare_luck', rarity: 'rare', icon: '✨', name: '幸运之星',
         desc: '大幅提升幸运值', valueText: `幸运 +12`,
         apply: (p) => { p.luck += 12; },
+    });
+    pool.push({
+        id: 'rare_atkspd', rarity: 'rare', icon: '⚡', name: '闪电之速',
+        desc: '大幅提升攻击速度', valueText: `攻速 +15%`,
+        apply: (p) => { p.attackSpeedBonus += 15; },
     });
 
     // ── 攻击升级选项（动态生成）──

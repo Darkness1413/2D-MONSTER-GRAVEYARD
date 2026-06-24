@@ -6,7 +6,7 @@ const GAME_CONFIG = {
     mapWidth: 2000,
     mapHeight: 2000,
 
-    gameDuration: 5 * 60 * 1000, // 5分钟
+    bossSpawnTime: 4 * 60 * 1000,  // BOSS在4分钟时生成
 
     // 玩家初始属性
     player: {
@@ -39,6 +39,18 @@ const GAME_CONFIG = {
             radius: 12,
             color: 0xe94560,
             chaseRange: 200,
+        },
+        ranged: {
+            hp: 40,
+            damage: 8,
+            speed: 55,
+            expReward: 15,
+            radius: 14,
+            color: 0xe040fb,       // 紫色
+            chaseRange: 250,
+            rangedAttackRange: 220,
+            rangedCooldown: 2500,
+            rangedDamage: 12,
         },
         elite: {
             hp: 120,
@@ -74,9 +86,9 @@ const GAME_CONFIG = {
         baseCount: 1,
         maxCount: 2,
         eliteChance: 0.08,
-        eliteMinTime: 60000,    // 精英怪最少60秒后出现
-        bossLastMinute: true,   // BOSS只在最后一分钟出现
-        bossInterval: 60000,
+        eliteMinTime: 60000,    // 精英怪60秒后出现
+        rangedChance: 0.20,     // 远程小怪概率
+        rangedMinTime: 60000,   // 远程小怪60秒后出现
     },
 
     // 难度系数

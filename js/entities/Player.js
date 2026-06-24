@@ -12,7 +12,8 @@ class Player {
         this.speed = GAME_CONFIG.player.speed;
         this.armor = GAME_CONFIG.player.armor;
         this.luck = 0;               // 幸运值
-        this.regen = 0;              // 每秒回血
+        this.regen = 0;              // 每5秒回血
+        this.attackSpeedBonus = 0;   // 攻击速度加成（百分比）
 
         // ── 等级 & 经验 ──
         this.level = 1;

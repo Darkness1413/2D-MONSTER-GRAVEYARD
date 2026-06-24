@@ -47,13 +47,8 @@ class GameScene extends Phaser.Scene {
         // HUD
         this.createHUD();
 
-        // 游戏计时器
-        this.gameTimer = this.time.addEvent({
-            delay: GAME_CONFIG.gameDuration,
-            callback: () => this.gameOver(true),
-        });
-
-        // BOSS 由 MonsterManager 根据剩余时间自动触发
+        // 开局提示：BOSS 出现时间
+        this.showOpeningMessage();
     }
 
     createMap() {
@@ -127,7 +122,7 @@ class GameScene extends Phaser.Scene {
     updateHUD() {
         const p = this.player;
 
-        this.hudHp.setText(`❤️ ${p.hp}/${p.maxHp}  💚 回血:${p.regen.toFixed(1)}/s  🛡️ 护甲:${p.armor}`);
+        this.hudHp.setText(`❤️ ${p.hp}/${p.maxHp}  💚 回血:${p.regen}/5s  🛡️ 护甲:${p.armor}  ⚡攻速:${p.attackSpeedBonus}%`);
 
         // 经验条
         this.hudExpBar.clear();
@@ -146,10 +141,22 @@ class GameScene extends Phaser.Scene {
 
         this.hudKills.setText(`💀 击杀: ${p.killCount}`);
 
-        const remaining = Math.max(0, GAME_CONFIG.gameDuration - this.elapsedTime);
-        const min = Math.floor(remaining / 60000);
-        const sec = Math.floor((remaining % 60000) / 1000);
-        this.hudTimer.setText(`⏱️ ${min}:${sec.toString().padStart(2, '0')}`);
+        // BOSS 倒计时
+        const bossTime = GAME_CONFIG.bossSpawnTime;
+        if (this.elapsedTime < bossTime) {
+            const remaining = Math.max(0, bossTime - this.elapsedTime);
+            const min = Math.floor(remaining / 60000);
+            const sec = Math.floor((remaining % 60000) / 1000);
+            this.hudTimer.setText(`🐉 BOSS: ${min}:${sec.toString().padStart(2, '0')}`);
+        } else {
+            const boss = this.monsterManager.monsters.find(m => m.type === 'boss' && m.alive);
+            if (boss) {
+                const hpPercent = Math.round((boss.hp / boss.maxHp) * 100);
+                this.hudTimer.setText(`🐉 BOSS HP: ${hpPercent}%`);
+            } else if (this.monsterManager.bossSpawned) {
+                this.hudTimer.setText(`🐉 BOSS 已击杀！`);
+            }
+        }
 
         // 攻击信息
         const attackStr = p.attacks.map(a => {
@@ -157,6 +164,31 @@ class GameScene extends Phaser.Scene {
             return `${entry.icon}Lv.${a.level}`;
         }).join(' ');
         this.hudAttacks.setText(attackStr);
+    }
+
+    /**
+     * 开局提示
+     */
+    showOpeningMessage() {
+        const bossMin = Math.floor(GAME_CONFIG.bossSpawnTime / 60000);
+
+        const msg = this.add.text(
+            GAME_CONFIG.width / 2, GAME_CONFIG.height / 2 - 60,
+            `🐉 击杀 BOSS 即可获胜！\nBOSS 将在 ${bossMin} 分钟后出现`,
+            {
+                fontSize: '22px', fontFamily: 'Arial', color: '#ffd700',
+                fontStyle: 'bold', stroke: '#000', strokeThickness: 3,
+                align: 'center',
+            }
+        );
+        msg.setOrigin(0.5).setScrollFactor(0).setDepth(50);
+
+        this.tweens.add({
+            targets: msg,
+            alpha: 0, y: msg.y - 40,
+            duration: 3000, delay: 2000,
+            onComplete: () => msg.destroy(),
+        });
     }
 
     /**

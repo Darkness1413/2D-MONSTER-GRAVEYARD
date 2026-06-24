@@ -30,8 +30,11 @@ class Attack {
     }
 
     getEffectiveCooldown() {
-        const reduction = (this.levelBonuses.cooldownReduction || 0) * (this.level - 1);
-        return Math.max(100, this.cooldown - reduction);
+        const levelReduction = (this.levelBonuses.cooldownReduction || 0) * (this.level - 1);
+        const base = this.cooldown - levelReduction;
+        // 攻速加成：减少冷却百分比，最多减少60%
+        const speedMultiplier = 1 - Math.min(0.6, this.player.attackSpeedBonus / 100);
+        return Math.max(100, Math.round(base * speedMultiplier));
     }
 
     getEffectiveDamage() {

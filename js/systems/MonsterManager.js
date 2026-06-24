@@ -1,15 +1,16 @@
 /**
  * MonsterManager 怪物管理器
  * - 精英：60秒后出现
- * - BOSS：最后一分钟出现，一局最多1只
- * - 怪物在玩家视野内生成，生成后立即追踪
+ * - 远程小怪：60秒后出现
+ * - BOSS：4分钟时生成，击杀即胜利
  */
 class MonsterManager {
     constructor(scene) {
         this.scene = scene;
         this.monsters = [];
         this.spawnTimer = 0;
-        this.bossSpawned = false;   // 一局只生成1只BOSS
+        this.bossSpawned = false;
+        this.bossAlive = false;      // BOSS 是否存活
         this.gameTime = 0;
     }
 
@@ -29,12 +30,19 @@ class MonsterManager {
             this.spawnTimer = this.getSpawnInterval();
         }
 
-        // BOSS 生成：最后一分钟，且未生成过
-        if (!this.bossSpawned) {
-            const remaining = GAME_CONFIG.gameDuration - this.gameTime;
-            if (remaining <= 120000 && remaining > 0) {
-                this.spawnBoss(difficulty);
-                this.bossSpawned = true;
+        // BOSS 生成：4分钟时，且未生成过
+        if (!this.bossSpawned && this.gameTime >= GAME_CONFIG.bossSpawnTime) {
+            this.spawnBoss(difficulty);
+            this.bossSpawned = true;
+            this.bossAlive = true;
+        }
+
+        // 检测 BOSS 是否被击杀 → 胜利
+        if (this.bossAlive) {
+            const boss = this.monsters.find(m => m.type === 'boss' && m.alive);
+            if (!boss) {
+                this.bossAlive = false;
+                this.scene.gameOver(true);
             }
         }
 
@@ -63,7 +71,6 @@ class MonsterManager {
         const max = GAME_CONFIG.spawn.maxCount;
         const level = this.scene.player.level;
 
-        // 每3级+1
         const count = base + Math.floor(level / 3);
         return Math.min(max, count);
     }
@@ -75,11 +82,19 @@ class MonsterManager {
         for (let i = 0; i < count; i++) {
             const pos = this.getSpawnPosition(player);
 
-            // 判断类型：精英需要60秒后才出现
             let type = 'normal';
+
+            // 精英：60秒后出现
             if (this.gameTime >= GAME_CONFIG.spawn.eliteMinTime) {
                 if (Math.random() < GAME_CONFIG.spawn.eliteChance) {
                     type = 'elite';
+                }
+            }
+
+            // 远程小怪：60秒后出现（与精英互斥，优先精英）
+            if (type === 'normal' && this.gameTime >= GAME_CONFIG.spawn.rangedMinTime) {
+                if (Math.random() < GAME_CONFIG.spawn.rangedChance) {
+                    type = 'ranged';
                 }
             }
 
@@ -100,9 +115,9 @@ class MonsterManager {
         // BOSS 警告
         const warning = this.scene.add.text(
             GAME_CONFIG.width / 2, GAME_CONFIG.height / 2 - 50,
-            '⚠️ BOSS 出现了！',
+            '⚠️ BOSS 出现了！击杀它即可获胜！',
             {
-                fontSize: '32px', fontFamily: 'Arial', color: '#ff0040',
+                fontSize: '28px', fontFamily: 'Arial', color: '#ff0040',
                 fontStyle: 'bold', stroke: '#000', strokeThickness: 4,
             }
         );
@@ -110,7 +125,7 @@ class MonsterManager {
 
         this.scene.tweens.add({
             targets: warning,
-            alpha: 0, y: warning.y - 40, duration: 2000,
+            alpha: 0, y: warning.y - 40, duration: 3000,
             onComplete: () => warning.destroy(),
         });
     }
@@ -122,7 +137,7 @@ class MonsterManager {
         const halfW = GAME_CONFIG.width / 2 - 60;
         const halfH = GAME_CONFIG.height / 2 - 60;
         const margin = 50;
-        const minDist = 180;  // 离玩家最少距离
+        const minDist = 180;
 
         for (let i = 0; i < 20; i++) {
             let x = playerPos.x + Phaser.Math.Between(-halfW, halfW);
@@ -137,7 +152,6 @@ class MonsterManager {
             }
         }
 
-        // 兜底：视野边缘随机位置
         const angle = Math.random() * Math.PI * 2;
         return {
             x: Phaser.Math.Clamp(playerPos.x + Math.cos(angle) * minDist, margin, GAME_CONFIG.mapWidth - margin),
