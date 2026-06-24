@@ -39,6 +39,7 @@ class Monster {
 
         // BOSS 远程攻击
         this.lastRangedAttackTime = 0;
+        this.lastRingAttackTime = 0;
 
         // 生命条
         this.hpBar = scene.add.graphics();
@@ -127,45 +128,77 @@ class Monster {
     }
 
     /**
-     * BOSS 远程攻击
+     * BOSS 远程攻击（扇形 + 环形）
      */
     tryRangedAttack(time, distToPlayer) {
         const bossConfig = GAME_CONFIG.monsters.boss;
-        if (distToPlayer > bossConfig.rangedAttackRange) return;
-        if (time - this.lastRangedAttackTime < bossConfig.rangedCooldown) return;
 
-        this.lastRangedAttackTime = time;
+        // 扇形弹幕：向玩家方向发射3发
+        if (distToPlayer <= bossConfig.rangedAttackRange &&
+            time - this.lastRangedAttackTime >= bossConfig.rangedCooldown) {
+            this.lastRangedAttackTime = time;
 
-        const player = this.scene.player;
-        const angle = Phaser.Math.Angle.Between(
-            this.sprite.x, this.sprite.y,
-            player.sprite.x, player.sprite.y
-        );
-
-        // 发射 3 发扇形弹幕
-        const spread = 0.25; // 弧度间隔
-        for (let i = -1; i <= 1; i++) {
-            const proj = new EnemyProjectile(
-                this.scene,
+            const player = this.scene.player;
+            const angle = Phaser.Math.Angle.Between(
                 this.sprite.x, this.sprite.y,
-                angle + i * spread,
-                {
-                    speed: 180,
-                    damage: bossConfig.rangedDamage,
-                    maxDistance: bossConfig.rangedAttackRange + 100,
-                }
+                player.sprite.x, player.sprite.y
             );
-            this.scene.enemyProjectiles.push(proj);
+
+            const spread = 0.25;
+            for (let i = -1; i <= 1; i++) {
+                const proj = new EnemyProjectile(
+                    this.scene,
+                    this.sprite.x, this.sprite.y,
+                    angle + i * spread,
+                    {
+                        speed: 200,
+                        damage: bossConfig.rangedDamage,
+                        maxDistance: bossConfig.rangedAttackRange + 100,
+                    }
+                );
+                this.scene.enemyProjectiles.push(proj);
+            }
+
+            this.scene.tweens.add({
+                targets: this.sprite,
+                scaleX: 1.2, scaleY: 1.2,
+                duration: 100, yoyo: true,
+            });
         }
 
-        // 发射特效
-        this.scene.tweens.add({
-            targets: this.sprite,
-            scaleX: 1.2,
-            scaleY: 1.2,
-            duration: 100,
-            yoyo: true,
-        });
+        // 环形弹幕：向四周发射一圈
+        if (distToPlayer <= bossConfig.ringAttackRange &&
+            time - this.lastRingAttackTime >= bossConfig.ringCooldown) {
+            this.lastRingAttackTime = time;
+
+            const count = bossConfig.ringCount;
+            for (let i = 0; i < count; i++) {
+                const angle = (Math.PI * 2 / count) * i;
+                const proj = new EnemyProjectile(
+                    this.scene,
+                    this.sprite.x, this.sprite.y,
+                    angle,
+                    {
+                        speed: 140,
+                        damage: bossConfig.ringDamage,
+                        maxDistance: 300,
+                    }
+                );
+                this.scene.enemyProjectiles.push(proj);
+            }
+
+            // 环形特效
+            const ring = this.scene.add.graphics();
+            ring.setDepth(15);
+            ring.lineStyle(3, 0xff0040, 0.6);
+            ring.strokeCircle(this.sprite.x, this.sprite.y, 40);
+            this.scene.tweens.add({
+                targets: ring,
+                alpha: 0, scaleX: 2, scaleY: 2,
+                duration: 400,
+                onComplete: () => ring.destroy(),
+            });
+        }
     }
 
     takeDamage(damage) {
@@ -213,8 +246,8 @@ class Monster {
     }
 
     dropHealthOrbs() {
-        const dropChance = this.type === 'boss' ? 1.0 :
-                          this.type === 'elite' ? 0.6 : 0.2;
+        const dropChance = this.type === 'boss' ? 0.3 :
+                          this.type === 'elite' ? 0.08 : 0.03;
         const count = this.type === 'boss' ? 5 :
                      this.type === 'elite' ? 2 : 1;
         const luckBonus = this.scene.player.luck * 0.01;

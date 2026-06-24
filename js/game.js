@@ -50,16 +50,20 @@ const GAME_CONFIG = {
             chaseRange: 250,
         },
         boss: {
-            hp: 500,
-            damage: 40,
-            speed: 50,
-            expReward: 150,
+            hp: 650,
+            damage: 55,
+            speed: 65,
+            expReward: 200,
             radius: 32,
             color: 0xff0040,
             chaseRange: 300,
-            rangedAttackRange: 250,  // 远程攻击范围
-            rangedCooldown: 2000,    // 远程攻击冷却
-            rangedDamage: 15,        // 远程攻击伤害
+            rangedAttackRange: 280,  // 扇形弹幕范围
+            rangedCooldown: 1500,    // 扇形弹幕冷却
+            rangedDamage: 20,        // 扇形弹幕伤害
+            ringAttackRange: 200,    // 环形弹幕范围
+            ringCooldown: 4000,      // 环形弹幕冷却
+            ringDamage: 12,          // 环形弹幕伤害
+            ringCount: 12,           // 环形弹幕数量
         }
     },
 

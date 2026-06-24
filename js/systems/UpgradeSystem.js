@@ -33,9 +33,9 @@ function getUpgradePool(player) {
         apply: (p) => { p.armor += 8; },
     });
     pool.push({
-        id: 'regen_up', rarity: 'common', icon: '💚', name: '生命恢复',
-        desc: '每秒恢复生命值', valueText: `回血 +2/秒`,
-        apply: (p) => { p.regen += 2; },
+        id: 'regen_up', rarity: 'rare', icon: '💚', name: '生命恢复',
+        desc: '每5秒恢复生命值', valueText: `回血 +3/5秒`,
+        apply: (p) => { p.regen += 3; },
     });
     pool.push({
         id: 'luck_up', rarity: 'common', icon: '🍀', name: '幸运草',
@@ -50,9 +50,9 @@ function getUpgradePool(player) {
         apply: (p) => { p.maxHp += 50; p.hp = p.maxHp; },
     });
     pool.push({
-        id: 'rare_regen', rarity: 'rare', icon: '🌿', name: '自然愈合',
-        desc: '大幅提升生命恢复', valueText: `回血 +5/秒`,
-        apply: (p) => { p.regen += 5; },
+        id: 'rare_regen', rarity: 'epic', icon: '🌿', name: '自然愈合',
+        desc: '大幅提升生命恢复', valueText: `回血 +8/5秒`,
+        apply: (p) => { p.regen += 8; },
     });
     pool.push({
         id: 'rare_luck', rarity: 'rare', icon: '✨', name: '幸运之星',
@@ -96,12 +96,12 @@ function getUpgradePool(player) {
     pool.push({
         id: 'epic_power', rarity: 'epic', icon: '⚡', name: '全能之力',
         desc: '大幅提升所有基础属性', valueText: `全属性 +15`,
-        apply: (p) => { p.maxHp += 15; p.hp = Math.min(p.hp + 15, p.maxHp); p.speed += 15; p.armor += 15; p.regen += 1; },
+        apply: (p) => { p.maxHp += 15; p.hp = Math.min(p.hp + 15, p.maxHp); p.speed += 15; p.armor += 15; },
     });
     pool.push({
         id: 'epic_regen_armor', rarity: 'epic', icon: '🔰', name: '不灭之躯',
-        desc: '大幅提升护甲和恢复', valueText: `护甲 +15 & 回血 +4/秒`,
-        apply: (p) => { p.armor += 15; p.regen += 4; },
+        desc: '大幅提升护甲和恢复', valueText: `护甲 +15 & 回血 +6/5秒`,
+        apply: (p) => { p.armor += 15; p.regen += 6; },
     });
 
     // ── 传说选项 ──
@@ -113,12 +113,12 @@ function getUpgradePool(player) {
     pool.push({
         id: 'legend_power', rarity: 'legendary', icon: '🔥', name: '天神下凡',
         desc: '巨额提升所有属性', valueText: `全属性 +30`,
-        apply: (p) => { p.maxHp += 30; p.hp = p.maxHp; p.speed += 30; p.armor += 20; p.regen += 5; p.luck += 5; },
+        apply: (p) => { p.maxHp += 30; p.hp = p.maxHp; p.speed += 30; p.armor += 20; p.luck += 5; },
     });
     pool.push({
         id: 'legend_regen', rarity: 'legendary', icon: '💎', name: '永恒之血',
-        desc: '获得强大的生命恢复', valueText: `回血 +12/秒`,
-        apply: (p) => { p.regen += 12; },
+        desc: '获得强大的生命恢复', valueText: `回血 +20/5秒`,
+        apply: (p) => { p.regen += 20; },
     });
 
     return pool;

@@ -125,35 +125,34 @@ class Player {
     }
 
     /**
-     * 生命恢复
+     * 生命恢复（每5秒恢复一次）
      */
     updateRegen(delta) {
         if (this.regen <= 0 || this.hp >= this.maxHp) return;
 
-        this.regenAccumulator += this.regen * (delta / 1000);
-        if (this.regenAccumulator >= 1) {
-            const heal = Math.floor(this.regenAccumulator);
-            this.regenAccumulator -= heal;
+        this.regenAccumulator += delta / 1000; // 累计秒数
+        if (this.regenAccumulator >= 5) {
+            this.regenAccumulator -= 5;
+            const heal = this.regen;
             this.hp = Math.min(this.maxHp, this.hp + heal);
 
-            // 回血特效（偶尔显示）
-            if (Math.random() < 0.15) {
-                const text = this.scene.add.text(
-                    this.sprite.x + Phaser.Math.Between(-10, 10),
-                    this.sprite.y - 25,
-                    `+${heal}`,
-                    {
-                        fontSize: '12px',
-                        fontFamily: 'Arial',
-                        color: '#4ecca3',
-                        fontStyle: 'bold',
-                        stroke: '#000',
-                        strokeThickness: 2,
-                    }
-                );
-                text.setOrigin(0.5);
-                text.setDepth(20);
-                this.scene.tweens.add({
+            // 回血特效
+            const text = this.scene.add.text(
+                this.sprite.x + Phaser.Math.Between(-10, 10),
+                this.sprite.y - 25,
+                `+${heal}`,
+                {
+                    fontSize: '14px',
+                    fontFamily: 'Arial',
+                    color: '#4ecca3',
+                    fontStyle: 'bold',
+                    stroke: '#000',
+                    strokeThickness: 2,
+                }
+            );
+            text.setOrigin(0.5);
+            text.setDepth(20);
+            this.scene.tweens.add({
                     targets: text,
                     y: text.y - 20,
                     alpha: 0,

@@ -32,7 +32,7 @@ class MonsterManager {
         // BOSS 生成：最后一分钟，且未生成过
         if (!this.bossSpawned) {
             const remaining = GAME_CONFIG.gameDuration - this.gameTime;
-            if (remaining <= 60000 && remaining > 0) {
+            if (remaining <= 120000 && remaining > 0) {
                 this.spawnBoss(difficulty);
                 this.bossSpawned = true;
             }
