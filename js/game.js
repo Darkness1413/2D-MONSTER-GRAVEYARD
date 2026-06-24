@@ -33,7 +33,7 @@ const GAME_CONFIG = {
     monsters: {
         normal: {
             hp: 30,
-            damage: 10,
+            damage: 6,
             speed: 80,
             expReward: 10,
             radius: 12,
@@ -54,7 +54,7 @@ const GAME_CONFIG = {
         },
         elite: {
             hp: 120,
-            damage: 25,
+            damage: 16,
             speed: 60,
             expReward: 40,
             radius: 20,
