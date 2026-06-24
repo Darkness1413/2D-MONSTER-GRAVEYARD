@@ -8,9 +8,11 @@ class MonsterManager {
     constructor(scene) {
         this.scene = scene;
         this.monsters = [];
+        this.chest = null;
+        this.chestSpawned = false;
         this.spawnTimer = 0;
         this.bossSpawned = false;
-        this.bossAlive = false;      // BOSS 是否存活
+        this.bossAlive = false;
         this.gameTime = 0;
     }
 
@@ -28,6 +30,17 @@ class MonsterManager {
         if (this.spawnTimer <= 0) {
             this.spawnWave(difficulty);
             this.spawnTimer = this.getSpawnInterval();
+        }
+
+        // 宝箱生成：1分钟时
+        if (!this.chestSpawned && this.gameTime >= 60000) {
+            this.spawnChest();
+            this.chestSpawned = true;
+        }
+
+        // 更新宝箱
+        if (this.chest && this.chest.alive) {
+            this.chest.update(time, delta);
         }
 
         // BOSS 生成：4分钟时，且未生成过
@@ -104,6 +117,27 @@ class MonsterManager {
         }
     }
 
+    spawnChest() {
+        const player = this.scene.player.getPosition();
+        const pos = this.getSpawnPosition(player);
+        this.chest = new Chest(this.scene, pos.x, pos.y);
+
+        // 宝箱出现提示
+        const msg = this.scene.add.text(
+            GAME_CONFIG.width / 2, GAME_CONFIG.height / 2 - 50,
+            '🎁 宝箱出现了！快去寻找它！',
+            {
+                fontSize: '24px', fontFamily: 'Arial', color: '#ffd700',
+                fontStyle: 'bold', stroke: '#000', strokeThickness: 3,
+            }
+        );
+        msg.setOrigin(0.5).setScrollFactor(0).setDepth(50);
+        this.scene.tweens.add({
+            targets: msg, alpha: 0, y: msg.y - 30, duration: 2500,
+            onComplete: () => msg.destroy(),
+        });
+    }
+
     spawnBoss(difficulty) {
         const player = this.scene.player.getPosition();
         const pos = this.getSpawnPosition(player);
@@ -168,5 +202,6 @@ class MonsterManager {
             monster.destroy();
         }
         this.monsters = [];
+        if (this.chest) this.chest.destroy();
     }
 }

@@ -10,6 +10,7 @@ class GameScene extends Phaser.Scene {
     create() {
         this.isGameOver = false;
         this.elapsedTime = 0;
+        this.chestRewardShowing = false;
 
         // 投射物列表
         this.projectiles = [];
@@ -300,11 +301,12 @@ class GameScene extends Phaser.Scene {
      * 更新投射物 & 碰撞检测
      */
     updateProjectiles(time, delta) {
-        // 玩家投射物 → 打怪物
+        // 玩家投射物 → 打怪物 + 宝箱
         for (const proj of this.projectiles) {
             if (!proj.alive) continue;
             proj.update(time, delta);
 
+            // 打怪物
             const monsters = this.monsterManager.getAliveMonsters();
             for (const m of monsters) {
                 if (!m.alive) continue;
@@ -315,6 +317,19 @@ class GameScene extends Phaser.Scene {
                 if (dist < 20) {
                     proj.onHitMonster(m);
                     if (!proj.alive) break;
+                }
+            }
+
+            // 打宝箱
+            if (proj.alive && this.monsterManager.chest && this.monsterManager.chest.alive) {
+                const chest = this.monsterManager.chest;
+                const dist = Phaser.Math.Distance.Between(
+                    proj.sprite.x, proj.sprite.y,
+                    chest.sprite.x, chest.sprite.y
+                );
+                if (dist < 22) {
+                    chest.takeDamage(proj.damage);
+                    proj.destroy();
                 }
             }
         }
@@ -346,9 +361,95 @@ class GameScene extends Phaser.Scene {
         this.upgradeSystem.show();
     }
 
+    /**
+     * 宝箱奖励选择
+     */
+    showChestReward() {
+        this.physics.pause();
+        this.chestRewardShowing = true;
+
+        const overlay = document.getElementById('upgrade-overlay');
+        const container = document.getElementById('upgrade-options');
+        const panel = document.getElementById('upgrade-panel');
+
+        panel.querySelector('h2').textContent = '🎁 宝箱打开了！选择一项奖励';
+        container.innerHTML = '';
+
+        const options = this.getChestRewardOptions();
+
+        for (const opt of options) {
+            const card = document.createElement('div');
+            card.className = 'upgrade-card';
+            card.style.borderColor = '#ffd700';
+            card.innerHTML = `
+                <div class="rarity-tag" style="color:#ffd700">[宝箱]</div>
+                <div class="icon">${opt.icon}</div>
+                <div class="name" style="color:#ffd700">${opt.name}</div>
+                <div class="desc">${opt.desc}</div>
+                <div class="value">${opt.valueText}</div>
+            `;
+            card.addEventListener('click', () => {
+                opt.apply(this.player);
+                overlay.classList.add('hidden');
+                panel.querySelector('h2').textContent = '⬆️ 升级了！选择一项强化';
+                this.chestRewardShowing = false;
+                this.physics.resume();
+                this.cameras.main.flash(300, 255, 215, 0, true);
+            });
+            container.appendChild(card);
+        }
+
+        overlay.classList.remove('hidden');
+    }
+
+    getChestRewardOptions() {
+        const player = this.player;
+        const options = [];
+
+        // 选项1：大幅增强现有攻击
+        for (const attack of player.attacks) {
+            const entry = ATTACK_REGISTRY[attack.id];
+            if (attack.level < attack.maxLevel) {
+                options.push({
+                    icon: entry.icon,
+                    name: `${entry.name} 大幅强化`,
+                    desc: `${entry.name} 直接提升3级`,
+                    valueText: `Lv.${attack.level} → Lv.${attack.level + 3}`,
+                    apply: (p) => {
+                        for (let i = 0; i < 3; i++) p.upgradeAttack(attack.id);
+                    },
+                });
+            }
+        }
+
+        // 选项2：解锁毁灭一击（如果还没有）
+        if (!player.attacks.find(a => a.id === 'devastating_strike')) {
+            options.push({
+                icon: '💥',
+                name: '毁灭一击',
+                desc: '对大范围敌人造成毁灭性伤害（宝箱专属技能）',
+                valueText: '解锁专属技能！',
+                apply: (p) => { p.addAttack('devastating_strike'); },
+            });
+        }
+
+        // 选项3：全属性大幅提升
+        options.push({
+            icon: '🌟',
+            name: '全面觉醒',
+            desc: '大幅提升所有基础属性',
+            valueText: 'HP+40 攻击+15 护甲+12 速度+25',
+            apply: (p) => { p.maxHp += 40; p.attackSpeedBonus += 5; p.armor += 12; p.speed += 25; },
+        });
+
+        // 随机选3个
+        return Phaser.Utils.Array.Shuffle(options).slice(0, 3);
+    }
+
     update(time, delta) {
         if (this.isGameOver) return;
         if (this.upgradeSystem.isShowing) return;
+        if (this.chestRewardShowing) return;
 
         this.elapsedTime += delta;
 

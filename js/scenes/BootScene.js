@@ -29,6 +29,9 @@ class BootScene extends Phaser.Scene {
         this.createCircleTexture('enemy_projectile', 16, 0xff0040);
         this.createCircleTexture('monster_ranged', 30, 0xe040fb);
 
+        // 宝箱纹理（金色菱形）
+        this.createChestTexture();
+
         this.scene.start('MenuScene');
     }
 
@@ -42,6 +45,30 @@ class BootScene extends Phaser.Scene {
         graphics.fillCircle(size / 2 - size * 0.15, size / 2 - size * 0.15, size * 0.2);
 
         graphics.generateTexture(key, size, size);
+        graphics.destroy();
+    }
+
+    createChestTexture() {
+        const s = 40;
+        const graphics = this.make.graphics({ x: 0, y: 0, add: false });
+
+        // 宝箱主体（金色）
+        graphics.fillStyle(0xffd700, 1);
+        graphics.fillRect(6, 12, 28, 22);
+
+        // 宝箱盖（深金色）
+        graphics.fillStyle(0xdaa520, 1);
+        graphics.fillRect(4, 8, 32, 8);
+
+        // 锁扣
+        graphics.fillStyle(0xffffff, 0.8);
+        graphics.fillRect(17, 14, 6, 6);
+
+        // 高光
+        graphics.fillStyle(0xffffff, 0.3);
+        graphics.fillRect(8, 10, 10, 4);
+
+        graphics.generateTexture('chest', s, s);
         graphics.destroy();
     }
 }

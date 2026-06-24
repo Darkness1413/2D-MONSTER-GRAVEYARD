@@ -33,8 +33,8 @@ class Monster {
         this.wanderTimer = 0;
         this.wanderDirection = Phaser.Math.Between(0, 360);
 
-        // 近战冷却
-        this.attackCooldown = type === 'boss' ? 800 : 1000;
+        // 近战冷却（普通/精英/远程：2秒，BOSS：0.8秒）
+        this.attackCooldown = type === 'boss' ? 800 : 2000;
         this.lastAttackTime = 0;
 
         // 远程攻击（BOSS + 远程小怪）
@@ -133,7 +133,7 @@ class Monster {
     tryRangedAttack(time, distToPlayer) {
         const config = GAME_CONFIG.monsters[this.type];
 
-        // 远程小怪：单发攻击
+        // 远程小怪攻击
         if (this.type === 'ranged') {
             if (distToPlayer > config.rangedAttackRange) return;
             if (time - this.lastRangedAttackTime < config.rangedCooldown) return;
@@ -145,12 +145,28 @@ class Monster {
                 player.sprite.x, player.sprite.y
             );
 
-            const proj = new EnemyProjectile(this.scene, this.sprite.x, this.sprite.y, angle, {
-                speed: 160,
-                damage: config.rangedDamage,
-                maxDistance: config.rangedAttackRange + 80,
-            });
-            this.scene.enemyProjectiles.push(proj);
+            // 3分钟后强化：3发扇形弹幕，伤害提升
+            const gameTime = this.scene.monsterManager.gameTime;
+            const enhanced = gameTime >= 180000;
+
+            if (enhanced) {
+                const spread = 0.25;
+                for (let i = -1; i <= 1; i++) {
+                    const proj = new EnemyProjectile(this.scene, this.sprite.x, this.sprite.y, angle + i * spread, {
+                        speed: 180,
+                        damage: Math.round(config.rangedDamage * 1.8),
+                        maxDistance: config.rangedAttackRange + 100,
+                    });
+                    this.scene.enemyProjectiles.push(proj);
+                }
+            } else {
+                const proj = new EnemyProjectile(this.scene, this.sprite.x, this.sprite.y, angle, {
+                    speed: 160,
+                    damage: config.rangedDamage,
+                    maxDistance: config.rangedAttackRange + 80,
+                });
+                this.scene.enemyProjectiles.push(proj);
+            }
 
             this.scene.tweens.add({
                 targets: this.sprite,

@@ -338,7 +338,351 @@ class OrbitingDarts extends Attack {
 }
 
 
-// 注册所有攻击类型
+// ─── 连锁闪电 ────────────────────────────────────
+class ChainLightning extends Attack {
+    constructor(player) {
+        super(player, {
+            id: 'chain_lightning',
+            name: '连锁闪电',
+            icon: '⛓️',
+            damage: 20,
+            cooldown: 1200,
+            range: 250,
+            maxLevel: 10,
+            levelBonuses: {
+                damagePerLevel: 5,
+                cooldownReduction: 50,
+            },
+        });
+    }
+
+    getChainCount() {
+        return Math.min(5, 2 + Math.floor((this.level - 1) / 2));
+    }
+
+    update(time, delta) {
+        if (this.canFire(time)) this.fire(time);
+    }
+
+    fire(time) {
+        const monsters = this.scene.monsterManager.getAliveMonsters();
+        if (monsters.length === 0) return;
+
+        let closest = null;
+        let closestDist = Infinity;
+        for (const m of monsters) {
+            const dist = Phaser.Math.Distance.Between(
+                this.player.sprite.x, this.player.sprite.y,
+                m.sprite.x, m.sprite.y
+            );
+            if (dist < closestDist && dist <= this.range) {
+                closestDist = dist;
+                closest = m;
+            }
+        }
+        if (!closest) return;
+
+        this.lastFireTime = time;
+
+        // 弹跳逻辑
+        const hit = new Set();
+        let current = closest;
+        const chainCount = this.getChainCount();
+        let prevX = this.player.sprite.x;
+        let prevY = this.player.sprite.y;
+
+        for (let i = 0; i < chainCount && current; i++) {
+            hit.add(current);
+            const dmg = Math.round(this.getEffectiveDamage() * (1 - i * 0.15));
+            current.takeDamage(dmg);
+
+            // 画闪电线
+            this.drawLightning(prevX, prevY, current.sprite.x, current.sprite.y);
+            prevX = current.sprite.x;
+            prevY = current.sprite.y;
+
+            // 找下一个目标
+            let next = null;
+            let nextDist = Infinity;
+            for (const m of monsters) {
+                if (hit.has(m) || !m.alive) continue;
+                const dist = Phaser.Math.Distance.Between(
+                    current.sprite.x, current.sprite.y,
+                    m.sprite.x, m.sprite.y
+                );
+                if (dist < 150 && dist < nextDist) {
+                    nextDist = dist;
+                    next = m;
+                }
+            }
+            current = next;
+        }
+    }
+
+    drawLightning(x1, y1, x2, y2) {
+        const gfx = this.scene.add.graphics();
+        gfx.setDepth(15);
+        gfx.lineStyle(2, 0x00e5ff, 0.8);
+
+        // 锯齿形闪电
+        const segments = 5;
+        let px = x1, py = y1;
+        gfx.beginPath();
+        gfx.moveTo(px, py);
+        for (let i = 1; i <= segments; i++) {
+            const t = i / segments;
+            const nx = x1 + (x2 - x1) * t + (i < segments ? Phaser.Math.Between(-12, 12) : 0);
+            const ny = y1 + (y2 - y1) * t + (i < segments ? Phaser.Math.Between(-12, 12) : 0);
+            gfx.lineTo(nx, ny);
+            px = nx; py = ny;
+        }
+        gfx.strokePath();
+
+        // 端点闪光
+        gfx.fillStyle(0x00e5ff, 0.4);
+        gfx.fillCircle(x2, y2, 10);
+
+        this.scene.tweens.add({
+            targets: gfx, alpha: 0, duration: 200,
+            onComplete: () => gfx.destroy(),
+        });
+    }
+}
+
+
+// ─── 霜冻新星 ────────────────────────────────────
+class FrostNova extends Attack {
+    constructor(player) {
+        super(player, {
+            id: 'frost_nova',
+            name: '霜冻新星',
+            icon: '❄️',
+            damage: 30,
+            cooldown: 3000,
+            range: 120,
+            maxLevel: 10,
+            levelBonuses: {
+                damagePerLevel: 8,
+                cooldownReduction: 100,
+            },
+        });
+    }
+
+    getRadius() {
+        return this.range + this.level * 8;
+    }
+
+    update(time, delta) {
+        if (this.canFire(time)) this.fire(time);
+    }
+
+    fire(time) {
+        const monsters = this.scene.monsterManager.getAliveMonsters();
+        const radius = this.getRadius();
+        const inRange = monsters.filter(m =>
+            Phaser.Math.Distance.Between(
+                this.player.sprite.x, this.player.sprite.y,
+                m.sprite.x, m.sprite.y
+            ) <= radius
+        );
+        if (inRange.length === 0) return;
+
+        this.lastFireTime = time;
+
+        // 伤害所有范围内怪物
+        for (const m of inRange) {
+            m.takeDamage(this.getEffectiveDamage());
+            // 减速效果
+            m.speed = Math.max(20, m.speed * 0.5);
+            this.scene.time.delayedCall(2000, () => {
+                if (m.alive) {
+                    const cfg = GAME_CONFIG.monsters[m.type];
+                    m.speed = cfg.speed;
+                }
+            });
+        }
+
+        // 冰冻特效
+        const nova = this.scene.add.graphics();
+        nova.setDepth(14);
+        nova.lineStyle(3, 0x88ccff, 0.7);
+        nova.strokeCircle(this.player.sprite.x, this.player.sprite.y, radius);
+        nova.fillStyle(0x88ccff, 0.1);
+        nova.fillCircle(this.player.sprite.x, this.player.sprite.y, radius);
+
+        // 冰晶粒子
+        for (let i = 0; i < 8; i++) {
+            const angle = (Math.PI * 2 / 8) * i;
+            const dist = radius * 0.7;
+            nova.fillStyle(0xffffff, 0.6);
+            nova.fillCircle(
+                this.player.sprite.x + Math.cos(angle) * dist,
+                this.player.sprite.y + Math.sin(angle) * dist,
+                4
+            );
+        }
+
+        this.scene.tweens.add({
+            targets: nova, alpha: 0, scaleX: 1.3, scaleY: 1.3,
+            duration: 500, onComplete: () => nova.destroy(),
+        });
+    }
+}
+
+
+// ─── 飞刀乱舞 ────────────────────────────────────
+class ThrowingKnives extends Attack {
+    constructor(player) {
+        super(player, {
+            id: 'throwing_knives',
+            name: '飞刀乱舞',
+            icon: '🗡️',
+            damage: 15,
+            cooldown: 1000,
+            range: 280,
+            maxLevel: 10,
+            levelBonuses: {
+                damagePerLevel: 3,
+                cooldownReduction: 40,
+            },
+        });
+    }
+
+    getKnifeCount() {
+        return Math.min(7, 3 + Math.floor((this.level - 1) / 2));
+    }
+
+    update(time, delta) {
+        if (this.canFire(time)) this.fire(time);
+    }
+
+    fire(time) {
+        const monsters = this.scene.monsterManager.getAliveMonsters();
+        if (monsters.length === 0) return;
+
+        // 找最近怪物确定方向
+        let closest = null;
+        let closestDist = Infinity;
+        for (const m of monsters) {
+            const dist = Phaser.Math.Distance.Between(
+                this.player.sprite.x, this.player.sprite.y,
+                m.sprite.x, m.sprite.y
+            );
+            if (dist < closestDist) { closestDist = dist; closest = m; }
+        }
+        if (!closest) return;
+
+        this.lastFireTime = time;
+
+        const baseAngle = Phaser.Math.Angle.Between(
+            this.player.sprite.x, this.player.sprite.y,
+            closest.sprite.x, closest.sprite.y
+        );
+
+        const count = this.getKnifeCount();
+        const totalSpread = 0.4 + count * 0.08;
+
+        for (let i = 0; i < count; i++) {
+            const offset = count === 1 ? 0 : -totalSpread / 2 + (totalSpread / (count - 1)) * i;
+            const proj = new Projectile(this.scene, {
+                x: this.player.sprite.x,
+                y: this.player.sprite.y,
+                angle: baseAngle + offset,
+                speed: 450,
+                damage: this.getEffectiveDamage(),
+                radius: 5,
+                color: 0xffe082,
+                maxDistance: this.range,
+                pierce: 0,
+            });
+            this.scene.projectiles.push(proj);
+        }
+
+        this.scene.tweens.add({
+            targets: this.player.sprite,
+            scaleX: 1.05, scaleY: 1.05,
+            duration: 50, yoyo: true,
+        });
+    }
+}
+
+
+// ─── 毁灭一击（宝箱专属，不可升级） ──────────────
+class DevastatingStrike extends Attack {
+    constructor(player) {
+        super(player, {
+            id: 'devastating_strike',
+            name: '毁灭一击',
+            icon: '💥',
+            damage: 200,
+            cooldown: 15000,
+            range: 999,
+            maxLevel: 5,
+            levelBonuses: {
+                damagePerLevel: 80,
+                cooldownReduction: 1000,
+            },
+        });
+    }
+
+    update(time, delta) {
+        if (this.canFire(time)) this.fire(time);
+    }
+
+    fire(time) {
+        const monsters = this.scene.monsterManager.getAliveMonsters();
+        if (monsters.length === 0) return;
+
+        this.lastFireTime = time;
+
+        const radius = 200 + this.level * 20;
+        const px = this.player.sprite.x;
+        const py = this.player.sprite.y;
+
+        // 伤害范围内所有怪物
+        for (const m of monsters) {
+            const dist = Phaser.Math.Distance.Between(px, py, m.sprite.x, m.sprite.y);
+            if (dist <= radius) {
+                m.takeDamage(this.getEffectiveDamage());
+            }
+        }
+
+        // 全屏闪光
+        this.scene.cameras.main.flash(200, 255, 100, 0, true);
+
+        // 毁灭波特效
+        const wave = this.scene.add.graphics();
+        wave.setDepth(20);
+        wave.fillStyle(0xff4400, 0.3);
+        wave.fillCircle(px, py, radius);
+        wave.lineStyle(4, 0xff8800, 0.8);
+        wave.strokeCircle(px, py, radius);
+
+        // 内部火焰
+        for (let i = 0; i < 12; i++) {
+            const angle = (Math.PI * 2 / 12) * i;
+            const dist = radius * 0.6;
+            wave.fillStyle(0xff6600, 0.5);
+            wave.fillCircle(px + Math.cos(angle) * dist, py + Math.sin(angle) * dist, 8);
+        }
+
+        this.scene.tweens.add({
+            targets: wave, alpha: 0, scaleX: 1.5, scaleY: 1.5,
+            duration: 600, onComplete: () => wave.destroy(),
+        });
+
+        // 角色特效
+        this.scene.tweens.add({
+            targets: this.player.sprite,
+            scaleX: 1.5, scaleY: 1.5,
+            duration: 200, yoyo: true,
+        });
+    }
+}
+
+
+// ─── 注册所有攻击类型 ─────────────────────────────
+ATTACK_REGISTRY['energy_ball'] = {
 ATTACK_REGISTRY['energy_ball'] = {
     cls: EnergyBallAttack,
     name: '能量球',
@@ -361,4 +705,36 @@ ATTACK_REGISTRY['orbiting_darts'] = {
     icon: '🌀',
     desc: '环绕角色旋转的飞镖',
     rarity: 'rare',
+};
+
+ATTACK_REGISTRY['chain_lightning'] = {
+    cls: ChainLightning,
+    name: '连锁闪电',
+    icon: '⛓️',
+    desc: '闪电在敌人之间弹跳',
+    rarity: 'common',
+};
+
+ATTACK_REGISTRY['frost_nova'] = {
+    cls: FrostNova,
+    name: '霜冻新星',
+    icon: '❄️',
+    desc: '冰冻周围敌人并减速',
+    rarity: 'rare',
+};
+
+ATTACK_REGISTRY['throwing_knives'] = {
+    cls: ThrowingKnives,
+    name: '飞刀乱舞',
+    icon: '🗡️',
+    desc: '向敌人发射多把飞刀',
+    rarity: 'common',
+};
+
+ATTACK_REGISTRY['devastating_strike'] = {
+    cls: DevastatingStrike,
+    name: '毁灭一击',
+    icon: '💥',
+    desc: '对大范围敌人造成巨额伤害',
+    rarity: 'chest_only',
 };
