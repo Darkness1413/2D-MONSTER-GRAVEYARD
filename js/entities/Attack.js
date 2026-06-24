@@ -159,7 +159,7 @@ class MeleeSlash extends Attack {
     }
 
     update(time, delta) {
-        this.slashAngle += delta * 0.003;
+        this.slashAngle = (this.slashAngle + delta * 0.003) % (Math.PI * 2);
         if (this.canFire(time)) {
             this.fire(time);
         }
@@ -307,11 +307,12 @@ class OrbitingDarts extends Attack {
 
             // 碰撞检测
             const monsters = this.scene.monsterManager.getAliveMonsters();
-            for (const m of monsters) {
+            for (let mi = 0; mi < monsters.length; mi++) {
+                const m = monsters[mi];
                 const dist = Phaser.Math.Distance.Between(x, y, m.sprite.x, m.sprite.y);
                 if (dist < 18) {
                     // 冷却检查（同一飞镖对同一怪200ms内不重复伤害）
-                    const key = `${i}_${m.sprite.x}_${m.sprite.y}`;
+                    const key = `${i}_${mi}`;
                     const lastHit = this.dartHitCooldowns.get(key) || 0;
                     if (time - lastHit > 200) {
                         this.dartHitCooldowns.set(key, time);
@@ -492,12 +493,14 @@ class FrostNova extends Attack {
         // 伤害所有范围内怪物
         for (const m of inRange) {
             m.takeDamage(this.getEffectiveDamage());
-            // 减速效果
-            m.speed = Math.max(20, m.speed * 0.5);
-            this.scene.time.delayedCall(2000, () => {
+            // 减速效果（重置计时器，防止叠加）
+            if (m._frostTimer) m._frostTimer.remove();
+            const baseSpeed = GAME_CONFIG.monsters[m.type].speed;
+            m.speed = Math.max(20, baseSpeed * 0.5);
+            m._frostTimer = this.scene.time.delayedCall(2000, () => {
                 if (m.alive) {
-                    const cfg = GAME_CONFIG.monsters[m.type];
-                    m.speed = cfg.speed;
+                    m.speed = baseSpeed;
+                    m._frostTimer = null;
                 }
             });
         }
@@ -682,7 +685,6 @@ class DevastatingStrike extends Attack {
 
 
 // ─── 注册所有攻击类型 ─────────────────────────────
-ATTACK_REGISTRY['energy_ball'] = {
 ATTACK_REGISTRY['energy_ball'] = {
     cls: EnergyBallAttack,
     name: '能量球',

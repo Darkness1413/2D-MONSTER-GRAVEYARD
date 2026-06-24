@@ -8,6 +8,8 @@ class MonsterManager {
     constructor(scene) {
         this.scene = scene;
         this.monsters = [];
+        this._aliveCache = [];
+        this._aliveCacheFrame = -1;
         this.chest = null;
         this.chestSpawned = false;
         this.spawnTimer = 0;
@@ -18,6 +20,7 @@ class MonsterManager {
 
     update(time, delta) {
         this.gameTime += delta;
+        this._aliveCacheFrame = -1; // 每帧重置缓存
 
         for (const monster of this.monsters) {
             if (monster.alive) monster.update(time, delta);
@@ -194,7 +197,11 @@ class MonsterManager {
     }
 
     getAliveMonsters() {
-        return this.monsters.filter(m => m.alive);
+        if (this._aliveCacheFrame !== this.gameTime) {
+            this._aliveCache = this.monsters.filter(m => m.alive);
+            this._aliveCacheFrame = this.gameTime;
+        }
+        return this._aliveCache;
     }
 
     destroy() {

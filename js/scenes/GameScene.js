@@ -438,8 +438,8 @@ class GameScene extends Phaser.Scene {
             icon: '🌟',
             name: '全面觉醒',
             desc: '大幅提升所有基础属性',
-            valueText: 'HP+40 攻击+15 护甲+12 速度+25',
-            apply: (p) => { p.maxHp += 40; p.attackSpeedBonus += 5; p.armor += 12; p.speed += 25; },
+            valueText: 'HP+40 攻速+10% 护甲+12 速度+25',
+            apply: (p) => { p.maxHp += 40; p.attackSpeedBonus += 10; p.armor += 12; p.speed += 25; },
         });
 
         // 随机选3个
