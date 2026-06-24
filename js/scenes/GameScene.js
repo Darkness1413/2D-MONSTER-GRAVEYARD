@@ -404,46 +404,53 @@ class GameScene extends Phaser.Scene {
 
     getChestRewardOptions() {
         const player = this.player;
-        const options = [];
+        const finalOptions = [];
 
-        // 选项1：大幅增强现有攻击
-        for (const attack of player.attacks) {
+        // ── 选项1：升级现有攻击（随机选一个可升级的）──
+        const upgradeable = player.attacks.filter(a => a.level < a.maxLevel);
+        if (upgradeable.length > 0) {
+            const attack = Phaser.Utils.Array.GetRandom(upgradeable);
             const entry = ATTACK_REGISTRY[attack.id];
-            if (attack.level < attack.maxLevel) {
-                options.push({
-                    icon: entry.icon,
-                    name: `${entry.name} 大幅强化`,
-                    desc: `${entry.name} 直接提升3级`,
-                    valueText: `Lv.${attack.level} → Lv.${attack.level + 3}`,
-                    apply: (p) => {
-                        for (let i = 0; i < 3; i++) p.upgradeAttack(attack.id);
-                    },
-                });
-            }
-        }
-
-        // 选项2：解锁毁灭一击（如果还没有）
-        if (!player.attacks.find(a => a.id === 'devastating_strike')) {
-            options.push({
-                icon: '💥',
-                name: '毁灭一击',
-                desc: '对大范围敌人造成毁灭性伤害（宝箱专属技能）',
-                valueText: '解锁专属技能！',
-                apply: (p) => { p.addAttack('devastating_strike'); },
+            finalOptions.push({
+                icon: entry.icon,
+                name: `${entry.name} 大幅强化`,
+                desc: `${entry.name} 直接提升3级`,
+                valueText: `Lv.${attack.level} → Lv.${attack.level + 3}`,
+                apply: (p) => {
+                    for (let i = 0; i < 3; i++) p.upgradeAttack(attack.id);
+                },
             });
         }
 
-        // 选项3：全属性大幅提升
-        options.push({
-            icon: '🌟',
-            name: '全面觉醒',
-            desc: '大幅提升所有基础属性',
-            valueText: 'HP+40 攻速+10% 护甲+12 速度+25',
-            apply: (p) => { p.maxHp += 40; p.attackSpeedBonus += 10; p.armor += 12; p.speed += 25; },
-        });
+        // ── 选项2&3：宝箱专属技能（从所有专属中随机选2个未拥有的）──
+        const ownedIds = player.attacks.map(a => a.id);
+        const chestAttacks = Object.entries(ATTACK_REGISTRY)
+            .filter(([id, entry]) => entry.rarity === 'chest_only' && !ownedIds.includes(id));
 
-        // 随机选3个
-        return Phaser.Utils.Array.Shuffle(options).slice(0, 3);
+        const shuffled = Phaser.Utils.Array.Shuffle(chestAttacks);
+        for (let i = 0; i < Math.min(2, shuffled.length); i++) {
+            const [id, entry] = shuffled[i];
+            finalOptions.push({
+                icon: entry.icon,
+                name: entry.name,
+                desc: entry.desc + '（宝箱专属）',
+                valueText: '解锁专属技能！',
+                apply: (p) => { p.addAttack(id); },
+            });
+        }
+
+        // 如果专属技能不够2个，补一个全属性强化
+        while (finalOptions.length < 3) {
+            finalOptions.push({
+                icon: '🌟',
+                name: '全面觉醒',
+                desc: '大幅提升所有基础属性',
+                valueText: 'HP+40 攻速+10% 护甲+12 速度+25',
+                apply: (p) => { p.maxHp += 40; p.attackSpeedBonus += 10; p.armor += 12; p.speed += 25; },
+            });
+        }
+
+        return finalOptions;
     }
 
     update(time, delta) {

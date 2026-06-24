@@ -11,7 +11,8 @@ class MonsterManager {
         this._aliveCache = [];
         this._aliveCacheFrame = -1;
         this.chest = null;
-        this.chestSpawned = false;
+        this.chestSpawnCount = 0;
+        this.chestSpawnTimes = [60000, 180000]; // 1分钟和3分钟各一个
         this.spawnTimer = 0;
         this.bossSpawned = false;
         this.bossAlive = false;
@@ -35,10 +36,13 @@ class MonsterManager {
             this.spawnTimer = this.getSpawnInterval();
         }
 
-        // 宝箱生成：1分钟时
-        if (!this.chestSpawned && this.gameTime >= 60000) {
-            this.spawnChest();
-            this.chestSpawned = true;
+        // 宝箱生成：1分钟和3分钟各一个
+        if (this.chestSpawnCount < this.chestSpawnTimes.length) {
+            const nextTime = this.chestSpawnTimes[this.chestSpawnCount];
+            if (this.gameTime >= nextTime) {
+                this.spawnChest();
+                this.chestSpawnCount++;
+            }
         }
 
         // 更新宝箱
@@ -121,8 +125,7 @@ class MonsterManager {
     }
 
     spawnChest() {
-        const player = this.scene.player.getPosition();
-        const pos = this.getSpawnPosition(player);
+        const pos = this.getRandomMapPosition();
         this.chest = new Chest(this.scene, pos.x, pos.y);
 
         // 宝箱出现提示
@@ -193,6 +196,17 @@ class MonsterManager {
         return {
             x: Phaser.Math.Clamp(playerPos.x + Math.cos(angle) * minDist, margin, GAME_CONFIG.mapWidth - margin),
             y: Phaser.Math.Clamp(playerPos.y + Math.sin(angle) * minDist, margin, GAME_CONFIG.mapHeight - margin),
+        };
+    }
+
+    /**
+     * 地图上任意位置
+     */
+    getRandomMapPosition() {
+        const margin = 80;
+        return {
+            x: Phaser.Math.Between(margin, GAME_CONFIG.mapWidth - margin),
+            y: Phaser.Math.Between(margin, GAME_CONFIG.mapHeight - margin),
         };
     }
 

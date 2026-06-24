@@ -749,6 +749,261 @@ class DevastatingStrike extends Attack {
 }
 
 
+// ─── 陨石雨（宝箱专属）──────────────────────────
+class MeteorStorm extends Attack {
+    constructor(player) {
+        super(player, {
+            id: 'meteor_storm',
+            name: '陨石雨',
+            icon: '☄️',
+            damage: 60,
+            cooldown: 4000,
+            range: 999,
+            maxLevel: 5,
+            levelBonuses: {
+                damagePerLevel: 25,
+                cooldownReduction: 400,
+            },
+        });
+    }
+
+    getMeteorCount() {
+        return Math.min(8, 3 + this.level);
+    }
+
+    update(time, delta) {
+        if (this.canFire(time)) this.fire(time);
+    }
+
+    fire(time) {
+        const monsters = this.scene.monsterManager.getAliveMonsters();
+        if (monsters.length === 0) return;
+        this.lastFireTime = time;
+
+        const count = this.getMeteorCount();
+        const targets = Phaser.Utils.Array.Shuffle(monsters).slice(0, count);
+
+        for (let i = 0; i < targets.length; i++) {
+            const m = targets[i];
+            // 延迟落下，形成流星雨效果
+            this.scene.time.delayedCall(i * 150, () => {
+                if (!m.alive) return;
+                this.dropMeteor(m.sprite.x, m.sprite.y);
+            });
+        }
+    }
+
+    dropMeteor(x, y) {
+        // 预警圈
+        const warning = this.scene.add.graphics();
+        warning.setDepth(2);
+        warning.lineStyle(2, 0xff4400, 0.6);
+        warning.strokeCircle(x, y, 30);
+
+        this.scene.tweens.add({
+            targets: warning, alpha: 0, duration: 600,
+            onComplete: () => warning.destroy(),
+        });
+
+        // 延迟造成伤害
+        this.scene.time.delayedCall(500, () => {
+            // 陨石特效
+            const meteor = this.scene.add.graphics();
+            meteor.setDepth(16);
+            meteor.fillStyle(0xff6600, 0.6);
+            meteor.fillCircle(x, y, 25);
+            meteor.fillStyle(0xffaa00, 0.4);
+            meteor.fillCircle(x, y, 15);
+
+            // 伤害范围内怪物
+            const monsters = this.scene.monsterManager.getAliveMonsters();
+            for (const m of monsters) {
+                const dist = Phaser.Math.Distance.Between(x, y, m.sprite.x, m.sprite.y);
+                if (dist <= 35) {
+                    m.takeDamage(this.getEffectiveDamage());
+                }
+            }
+
+            this.scene.tweens.add({
+                targets: meteor, alpha: 0, scaleX: 1.5, scaleY: 1.5,
+                duration: 400, onComplete: () => meteor.destroy(),
+            });
+        });
+    }
+}
+
+
+// ─── 吸血光环（宝箱专属）────────────────────────
+class VampiricAura extends Attack {
+    constructor(player) {
+        super(player, {
+            id: 'vampiric_aura',
+            name: '吸血光环',
+            icon: '🧛',
+            damage: 15,
+            cooldown: 2500,
+            range: 130,
+            maxLevel: 5,
+            levelBonuses: {
+                damagePerLevel: 5,
+                cooldownReduction: 200,
+            },
+        });
+    }
+
+    getRadius() {
+        return this.range + this.level * 10;
+    }
+
+    update(time, delta) {
+        if (this.canFire(time)) this.fire(time);
+    }
+
+    fire(time) {
+        const monsters = this.scene.monsterManager.getAliveMonsters();
+        const radius = this.getRadius();
+        const px = this.player.sprite.x;
+        const py = this.player.sprite.y;
+
+        const inRange = monsters.filter(m =>
+            Phaser.Math.Distance.Between(px, py, m.sprite.x, m.sprite.y) <= radius
+        );
+        if (inRange.length === 0) return;
+
+        this.lastFireTime = time;
+
+        let totalDrained = 0;
+        for (const m of inRange) {
+            m.takeDamage(this.getEffectiveDamage());
+            totalDrained += this.getEffectiveDamage();
+        }
+
+        // 吸血恢复（造成伤害的30%）
+        const heal = Math.round(totalDrained * 0.3);
+        if (heal > 0) this.player.heal(heal);
+
+        // 特效：红色脉冲
+        const aura = this.scene.add.graphics();
+        aura.setDepth(14);
+        aura.lineStyle(2, 0xff0040, 0.5);
+        aura.strokeCircle(px, py, radius);
+        aura.fillStyle(0xff0040, 0.08);
+        aura.fillCircle(px, py, radius);
+
+        this.scene.tweens.add({
+            targets: aura, alpha: 0, scaleX: 1.2, scaleY: 1.2,
+            duration: 400, onComplete: () => aura.destroy(),
+        });
+
+        // 吸血数字
+        const text = this.scene.add.text(px, py - 35, `+${heal} HP`, {
+            fontSize: '16px', fontFamily: 'Arial', color: '#ff4444',
+            fontStyle: 'bold', stroke: '#000', strokeThickness: 2,
+        });
+        text.setOrigin(0.5).setDepth(20);
+        this.scene.tweens.add({
+            targets: text, y: text.y - 25, alpha: 0, duration: 800,
+            onComplete: () => text.destroy(),
+        });
+    }
+}
+
+
+// ─── 护盾脉冲（宝箱专属）────────────────────────
+class ShieldPulse extends Attack {
+    constructor(player) {
+        super(player, {
+            id: 'shield_pulse',
+            name: '护盾脉冲',
+            icon: '🛡️',
+            damage: 0,
+            cooldown: 10000,
+            range: 999,
+            maxLevel: 5,
+            levelBonuses: {
+                cooldownReduction: 1000,
+            },
+        });
+        this.shieldActive = false;
+        this.shieldGfx = null;
+    }
+
+    getShieldDuration() {
+        return 2000 + this.level * 500; // 2秒起步，每级+0.5秒
+    }
+
+    update(time, delta) {
+        if (this.canFire(time)) this.fire(time);
+
+        // 更新护盾视觉
+        if (this.shieldActive && this.shieldGfx) {
+            this.shieldGfx.clear();
+            this.shieldGfx.lineStyle(3, 0x00aaff, 0.5);
+            this.shieldGfx.strokeCircle(
+                this.player.sprite.x, this.player.sprite.y, 30
+            );
+            this.shieldGfx.fillStyle(0x00aaff, 0.1);
+            this.shieldGfx.fillCircle(
+                this.player.sprite.x, this.player.sprite.y, 30
+            );
+        }
+    }
+
+    fire(time) {
+        this.lastFireTime = time;
+        this.shieldActive = true;
+        this.player.isInvincible = true;
+
+        // 护盾图形
+        this.shieldGfx = this.scene.add.graphics();
+        this.shieldGfx.setDepth(15);
+
+        // 提示
+        const text = this.scene.add.text(
+            this.player.sprite.x, this.player.sprite.y - 40,
+            '🛡️ 护盾激活！', {
+                fontSize: '16px', fontFamily: 'Arial', color: '#00aaff',
+                fontStyle: 'bold', stroke: '#000', strokeThickness: 2,
+            }
+        );
+        text.setOrigin(0.5).setDepth(20);
+        this.scene.tweens.add({
+            targets: text, y: text.y - 20, alpha: 0, duration: 1000,
+            onComplete: () => text.destroy(),
+        });
+
+        // 持续时间结束后关闭
+        this.scene.time.delayedCall(this.getShieldDuration(), () => {
+            this.shieldActive = false;
+            this.player.isInvincible = false;
+            if (this.shieldGfx) {
+                this.shieldGfx.destroy();
+                this.shieldGfx = null;
+            }
+
+            // 消散特效
+            const burst = this.scene.add.graphics();
+            burst.setDepth(15);
+            burst.lineStyle(3, 0x00aaff, 0.8);
+            burst.strokeCircle(this.player.sprite.x, this.player.sprite.y, 30);
+            this.scene.tweens.add({
+                targets: burst, alpha: 0, scaleX: 2, scaleY: 2,
+                duration: 300, onComplete: () => burst.destroy(),
+            });
+        });
+    }
+
+    destroy() {
+        this.shieldActive = false;
+        this.player.isInvincible = false;
+        if (this.shieldGfx) {
+            this.shieldGfx.destroy();
+            this.shieldGfx = null;
+        }
+    }
+}
+
+
 // ─── 注册所有攻击类型 ─────────────────────────────
 ATTACK_REGISTRY['energy_ball'] = {
     cls: EnergyBallAttack,
@@ -803,5 +1058,29 @@ ATTACK_REGISTRY['devastating_strike'] = {
     name: '毁灭一击',
     icon: '💥',
     desc: '对大范围敌人造成巨额伤害',
+    rarity: 'chest_only',
+};
+
+ATTACK_REGISTRY['meteor_storm'] = {
+    cls: MeteorStorm,
+    name: '陨石雨',
+    icon: '☄️',
+    desc: '随机对敌人降下陨石',
+    rarity: 'chest_only',
+};
+
+ATTACK_REGISTRY['vampiric_aura'] = {
+    cls: VampiricAura,
+    name: '吸血光环',
+    icon: '🧛',
+    desc: '吸取周围敌人生命并恢复自身',
+    rarity: 'chest_only',
+};
+
+ATTACK_REGISTRY['shield_pulse'] = {
+    cls: ShieldPulse,
+    name: '护盾脉冲',
+    icon: '🔰',
+    desc: '周期性获得无敌护盾',
     rarity: 'chest_only',
 };
