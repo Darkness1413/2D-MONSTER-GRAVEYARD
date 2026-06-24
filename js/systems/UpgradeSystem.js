@@ -20,7 +20,7 @@ function getUpgradePool(player) {
     pool.push({
         id: 'hp_up', rarity: 'common', icon: '❤️', name: '生命强化',
         desc: '永久提升最大生命值', valueText: `HP +25`,
-        apply: (p) => { p.maxHp += 25; p.hp = Math.min(p.hp + 25, p.maxHp); },
+        apply: (p) => { p.maxHp += 25; },
     });
     pool.push({
         id: 'speed_up', rarity: 'common', icon: '🏃', name: '疾风之靴',
@@ -46,8 +46,8 @@ function getUpgradePool(player) {
     // ── 稀有选项 ──
     pool.push({
         id: 'rare_hp', rarity: 'rare', icon: '💖', name: '生命涌泉',
-        desc: '大幅提升最大生命值并回满', valueText: `HP +50 & 回满`,
-        apply: (p) => { p.maxHp += 50; p.hp = p.maxHp; },
+        desc: '大幅提升最大生命值', valueText: `HP +50`,
+        apply: (p) => { p.maxHp += 50; },
     });
     pool.push({
         id: 'rare_regen', rarity: 'epic', icon: '🌿', name: '自然愈合',
@@ -96,7 +96,7 @@ function getUpgradePool(player) {
     pool.push({
         id: 'epic_power', rarity: 'epic', icon: '⚡', name: '全能之力',
         desc: '大幅提升所有基础属性', valueText: `全属性 +15`,
-        apply: (p) => { p.maxHp += 15; p.hp = Math.min(p.hp + 15, p.maxHp); p.speed += 15; p.armor += 15; },
+        apply: (p) => { p.maxHp += 15; p.speed += 15; p.armor += 15; },
     });
     pool.push({
         id: 'epic_regen_armor', rarity: 'epic', icon: '🔰', name: '不灭之躯',
@@ -113,7 +113,7 @@ function getUpgradePool(player) {
     pool.push({
         id: 'legend_power', rarity: 'legendary', icon: '🔥', name: '天神下凡',
         desc: '巨额提升所有属性', valueText: `全属性 +30`,
-        apply: (p) => { p.maxHp += 30; p.hp = p.maxHp; p.speed += 30; p.armor += 20; p.luck += 5; },
+        apply: (p) => { p.maxHp += 30; p.speed += 30; p.armor += 20; p.luck += 5; },
     });
     pool.push({
         id: 'legend_regen', rarity: 'legendary', icon: '💎', name: '永恒之血',

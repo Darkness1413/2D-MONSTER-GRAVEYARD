@@ -153,13 +153,12 @@ class Player {
             text.setOrigin(0.5);
             text.setDepth(20);
             this.scene.tweens.add({
-                    targets: text,
-                    y: text.y - 20,
-                    alpha: 0,
-                    duration: 600,
-                    onComplete: () => text.destroy(),
-                });
-            }
+                targets: text,
+                y: text.y - 20,
+                alpha: 0,
+                duration: 600,
+                onComplete: () => text.destroy(),
+            });
         }
     }
 
