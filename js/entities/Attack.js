@@ -451,84 +451,149 @@ class ChainLightning extends Attack {
 }
 
 
-// ─── 霜冻新星 ────────────────────────────────────
+// ─── 霜冻新星（冰面领域） ─────────────────────────
 class FrostNova extends Attack {
     constructor(player) {
         super(player, {
             id: 'frost_nova',
             name: '霜冻新星',
             icon: '❄️',
-            damage: 30,
-            cooldown: 3000,
-            range: 120,
+            damage: 0,
+            cooldown: 5000,
+            range: 100,
             maxLevel: 10,
-            levelBonuses: {
-                damagePerLevel: 8,
-                cooldownReduction: 100,
-            },
+            levelBonuses: {},
         });
+        this.iceFields = [];  // 活跃冰面列表
     }
 
     getRadius() {
-        return this.range + this.level * 8;
+        // 奇数级增大面积 +15
+        return 100 + Math.floor(this.level / 2) * 15;
+    }
+
+    getEffectiveCooldown() {
+        // 偶数级减少冷却 -300ms，最低3秒
+        const base = 5000 - Math.floor((this.level - 1) / 2) * 300;
+        const speedMultiplier = 1 - Math.min(0.6, this.player.attackSpeedBonus / 100);
+        return Math.max(3000, Math.round(base * speedMultiplier));
+    }
+
+    levelUp() {
+        if (this.level < this.maxLevel) {
+            this.level++;
+            return true;
+        }
+        return false;
     }
 
     update(time, delta) {
+        // 更新所有冰面
+        for (const field of this.iceFields) {
+            if (!field.alive) continue;
+            field.elapsed += delta;
+
+            // 检测冰面上的怪物并减速
+            const monsters = this.scene.monsterManager.getAliveMonsters();
+            for (const m of monsters) {
+                if (!m.alive) continue;
+                const dist = Phaser.Math.Distance.Between(
+                    field.x, field.y, m.sprite.x, m.sprite.y
+                );
+                if (dist <= field.radius) {
+                    // 在冰面上：减速
+                    if (!m._onIce) {
+                        m._onIce = true;
+                        const baseSpeed = GAME_CONFIG.monsters[m.type].speed;
+                        m.speed = Math.max(20, baseSpeed * 0.5);
+                    }
+                } else if (m._onIce) {
+                    // 离开冰面：恢复速度
+                    m._onIce = false;
+                    if (!m._frostTimer) {
+                        m.speed = GAME_CONFIG.monsters[m.type].speed;
+                    }
+                }
+            }
+
+            // 冰面消失
+            if (field.elapsed >= 8000) {
+                field.alive = false;
+                field.gfx.destroy();
+
+                // 恢复冰面上怪物的速度
+                const monsters = this.scene.monsterManager.getAliveMonsters();
+                for (const m of monsters) {
+                    if (m._onIce) {
+                        m._onIce = false;
+                        m.speed = GAME_CONFIG.monsters[m.type].speed;
+                    }
+                }
+            }
+        }
+
+        // 清理已消失的冰面
+        this.iceFields = this.iceFields.filter(f => f.alive);
+
+        // 施放新冰面
         if (this.canFire(time)) this.fire(time);
     }
 
     fire(time) {
-        const monsters = this.scene.monsterManager.getAliveMonsters();
-        const radius = this.getRadius();
-        const inRange = monsters.filter(m =>
-            Phaser.Math.Distance.Between(
-                this.player.sprite.x, this.player.sprite.y,
-                m.sprite.x, m.sprite.y
-            ) <= radius
-        );
-        if (inRange.length === 0) return;
-
         this.lastFireTime = time;
 
-        // 伤害所有范围内怪物
-        for (const m of inRange) {
-            m.takeDamage(this.getEffectiveDamage());
-            // 减速效果（重置计时器，防止叠加）
-            if (m._frostTimer) m._frostTimer.remove();
-            const baseSpeed = GAME_CONFIG.monsters[m.type].speed;
-            m.speed = Math.max(20, baseSpeed * 0.5);
-            m._frostTimer = this.scene.time.delayedCall(2000, () => {
-                if (m.alive) {
-                    m.speed = baseSpeed;
-                    m._frostTimer = null;
-                }
-            });
+        const px = this.player.sprite.x;
+        const py = this.player.sprite.y;
+        const radius = this.getRadius();
+
+        // 创建冰面图形
+        const gfx = this.scene.add.graphics();
+        gfx.setDepth(3);
+
+        // 冰面主体
+        gfx.fillStyle(0x88ccff, 0.2);
+        gfx.fillCircle(px, py, radius);
+
+        // 边缘
+        gfx.lineStyle(2, 0x88ccff, 0.5);
+        gfx.strokeCircle(px, py, radius);
+
+        // 冰晶装饰
+        for (let i = 0; i < 6; i++) {
+            const angle = (Math.PI * 2 / 6) * i;
+            const d = radius * 0.6;
+            gfx.fillStyle(0xffffff, 0.3);
+            gfx.fillCircle(px + Math.cos(angle) * d, py + Math.sin(angle) * d, 3);
         }
 
-        // 冰冻特效
-        const nova = this.scene.add.graphics();
-        nova.setDepth(14);
-        nova.lineStyle(3, 0x88ccff, 0.7);
-        nova.strokeCircle(this.player.sprite.x, this.player.sprite.y, radius);
-        nova.fillStyle(0x88ccff, 0.1);
-        nova.fillCircle(this.player.sprite.x, this.player.sprite.y, radius);
+        const field = {
+            x: px, y: py,
+            radius: radius,
+            gfx: gfx,
+            alive: true,
+            elapsed: 0,
+        };
+        this.iceFields.push(field);
 
-        // 冰晶粒子
-        for (let i = 0; i < 8; i++) {
-            const angle = (Math.PI * 2 / 8) * i;
-            const dist = radius * 0.7;
-            nova.fillStyle(0xffffff, 0.6);
-            nova.fillCircle(
-                this.player.sprite.x + Math.cos(angle) * dist,
-                this.player.sprite.y + Math.sin(angle) * dist,
-                4
-            );
-        }
+        // 生成特效
+        this.scene.tweens.add({
+            targets: gfx,
+            alpha: { from: 0, to: 1 },
+            duration: 300,
+        });
 
         this.scene.tweens.add({
-            targets: nova, alpha: 0, scaleX: 1.3, scaleY: 1.3,
-            duration: 500, onComplete: () => nova.destroy(),
+            targets: this.player.sprite,
+            scaleX: 1.1, scaleY: 1.1,
+            duration: 100, yoyo: true,
         });
+    }
+
+    destroy() {
+        for (const field of this.iceFields) {
+            if (field.gfx) field.gfx.destroy();
+        }
+        this.iceFields = [];
     }
 }
 
@@ -721,7 +786,7 @@ ATTACK_REGISTRY['frost_nova'] = {
     cls: FrostNova,
     name: '霜冻新星',
     icon: '❄️',
-    desc: '冰冻周围敌人并减速',
+    desc: '每5秒在脚下生成冰面，怪物踩上会减速',
     rarity: 'rare',
 };
 

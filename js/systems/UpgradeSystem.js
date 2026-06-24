@@ -203,14 +203,23 @@ class UpgradeSystem {
     }
 
     /**
-     * 选择升级选项（3个，基于稀有度）
+     * 选择升级选项（3个，基于稀有度 + 权重）
      */
     selectOptions(player) {
         const pool = getUpgradePool(player);
+
+        // 给每个选项加权重：攻击升级 x2，属性增强 x0.6
+        for (const opt of pool) {
+            if (opt.id.startsWith('upgrade_attack_') || opt.id.startsWith('unlock_attack_')) {
+                opt._weight = 2.0;
+            } else {
+                opt._weight = 0.6;
+            }
+        }
+
         const selected = [];
         const usedIds = new Set();
 
-        // 尝试选3个不同稀有度的选项
         for (let i = 0; i < 3; i++) {
             const targetRarity = this.rollRarity(player.luck);
 
@@ -233,7 +242,7 @@ class UpgradeSystem {
             }
 
             if (candidates.length > 0) {
-                const pick = Phaser.Utils.Array.GetRandom(candidates);
+                const pick = this.weightedPick(candidates);
                 selected.push(pick);
                 usedIds.add(pick.id);
             }
@@ -244,6 +253,20 @@ class UpgradeSystem {
         selected.sort((a, b) => rarityOrder[a.rarity] - rarityOrder[b.rarity]);
 
         return selected;
+    }
+
+    /**
+     * 加权随机选取
+     */
+    weightedPick(items) {
+        let total = 0;
+        for (const item of items) total += (item._weight || 1);
+        let roll = Math.random() * total;
+        for (const item of items) {
+            roll -= (item._weight || 1);
+            if (roll <= 0) return item;
+        }
+        return items[items.length - 1];
     }
 
     selectOption(option) {
