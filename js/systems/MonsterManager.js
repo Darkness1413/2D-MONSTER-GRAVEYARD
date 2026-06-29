@@ -38,7 +38,7 @@ class MonsterManager {
                 : this.getSpawnInterval();
         }
 
-        // 宝箱生成：1分钟和3分钟各一个
+        // 宝箱生成：每分钟一个
         if (this.chestSpawnCount < this.chestSpawnTimes.length) {
             const nextTime = this.chestSpawnTimes[this.chestSpawnCount];
             if (this.gameTime >= nextTime) {
