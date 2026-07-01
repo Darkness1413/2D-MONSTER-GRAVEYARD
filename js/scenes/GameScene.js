@@ -228,8 +228,15 @@ class GameScene extends Phaser.Scene {
         }
 
         if (savedConfig) {
-            if (savedConfig.left !== undefined) zone.style.left = savedConfig.left + 'px';
-            if (savedConfig.bottom !== undefined) zone.style.bottom = savedConfig.bottom + 'px';
+            // 新格式：right/top；兼容旧格式：left/bottom
+            if (savedConfig.right !== undefined) zone.style.right = savedConfig.right + 'px';
+            if (savedConfig.top !== undefined) zone.style.top = savedConfig.top + 'px';
+            if (savedConfig.left !== undefined && savedConfig.right === undefined) {
+                zone.style.left = savedConfig.left + 'px';
+            }
+            if (savedConfig.bottom !== undefined && savedConfig.top === undefined) {
+                zone.style.bottom = savedConfig.bottom + 'px';
+            }
             if (savedConfig.scale !== undefined && savedConfig.scale !== 1) {
                 zone.style.transform = `scale(${savedConfig.scale})`;
             }
@@ -246,7 +253,7 @@ class GameScene extends Phaser.Scene {
                 y: baseRect.top + baseRect.height / 2,
             };
         };
-        const maxDist = 35;
+        const maxDist = 45;
 
         const onMove = (clientX, clientY) => {
             const center = getBaseCenter();
@@ -257,15 +264,15 @@ class GameScene extends Phaser.Scene {
                 dx = dx / dist * maxDist;
                 dy = dy / dist * maxDist;
             }
-            thumb.style.left = (45 + dx) + 'px';
-            thumb.style.top = (45 + dy) + 'px';
+            thumb.style.left = (57 + dx) + 'px';
+            thumb.style.top = (57 + dy) + 'px';
             this.joystick.vx = dx / maxDist;
             this.joystick.vy = dy / maxDist;
         };
 
         const onEnd = () => {
-            thumb.style.left = '45px';
-            thumb.style.top = '45px';
+            thumb.style.left = '57px';
+            thumb.style.top = '57px';
             this.joystick.vx = 0;
             this.joystick.vy = 0;
             this.joystick.active = false;
@@ -644,8 +651,8 @@ class GameScene extends Phaser.Scene {
 
         // 保存进入配置前的状态（用于取消时恢复）
         this._joystickConfigBackup = {
-            left: zone.style.left || '',
-            bottom: zone.style.bottom || '',
+            right: zone.style.right || '',
+            top: zone.style.top || '',
             transform: zone.style.transform || '',
         };
 
@@ -660,8 +667,8 @@ class GameScene extends Phaser.Scene {
             this._joystickDragStart = {
                 x: touch.clientX,
                 y: touch.clientY,
-                left: parseFloat(zone.style.left) || 20,
-                bottom: parseFloat(zone.style.bottom) || 20,
+                right: parseFloat(zone.style.right) || 20,
+                top: parseFloat(zone.style.top) || 100,
             };
         };
 
@@ -670,18 +677,18 @@ class GameScene extends Phaser.Scene {
             if (!this._joystickDragStart) return;
             const touch = e.touches[0];
             const dx = touch.clientX - this._joystickDragStart.x;
-            const dy = this._joystickDragStart.y - touch.clientY; // bottom坐标系反向
+            const dy = touch.clientY - this._joystickDragStart.y;
 
-            let newLeft = this._joystickDragStart.left + dx;
-            let newBottom = this._joystickDragStart.bottom + dy;
+            let newRight = this._joystickDragStart.right - dx;
+            let newTop = this._joystickDragStart.top + dy;
 
             // 限制在屏幕范围内
-            const zoneSize = 140 * this._joystickConfigScale;
-            newLeft = Phaser.Math.Clamp(newLeft, 0, window.innerWidth - zoneSize);
-            newBottom = Phaser.Math.Clamp(newBottom, 0, window.innerHeight - zoneSize);
+            const zoneSize = 180 * this._joystickConfigScale;
+            newRight = Phaser.Math.Clamp(newRight, 0, window.innerWidth - zoneSize);
+            newTop = Phaser.Math.Clamp(newTop, 0, window.innerHeight - zoneSize);
 
-            zone.style.left = newLeft + 'px';
-            zone.style.bottom = newBottom + 'px';
+            zone.style.right = newRight + 'px';
+            zone.style.top = newTop + 'px';
         };
 
         const onDragEnd = () => {
@@ -703,12 +710,12 @@ class GameScene extends Phaser.Scene {
         const zone = document.getElementById('joystick-zone');
         if (!zone) return;
 
-        const left = parseFloat(zone.style.left) || 20;
-        const bottom = parseFloat(zone.style.bottom) || 20;
+        const right = parseFloat(zone.style.right) || 20;
+        const top = parseFloat(zone.style.top) || 100;
         const scale = this._joystickConfigScale;
 
         // 保存到 localStorage
-        const config = { left, bottom, scale };
+        const config = { right, top, scale };
         try {
             localStorage.setItem('joystickConfig', JSON.stringify(config));
         } catch (e) {
@@ -724,8 +731,8 @@ class GameScene extends Phaser.Scene {
     cancelJoystickConfig() {
         const zone = document.getElementById('joystick-zone');
         if (zone && this._joystickConfigBackup) {
-            zone.style.left = this._joystickConfigBackup.left;
-            zone.style.bottom = this._joystickConfigBackup.bottom;
+            zone.style.right = this._joystickConfigBackup.right;
+            zone.style.top = this._joystickConfigBackup.top;
             zone.style.transform = this._joystickConfigBackup.transform;
 
             // 恢复缩放值
@@ -750,8 +757,8 @@ class GameScene extends Phaser.Scene {
         }
 
         // 恢复默认CSS值
-        zone.style.left = '';
-        zone.style.bottom = '';
+        zone.style.right = '';
+        zone.style.top = '';
         zone.style.transform = '';
 
         this._joystickConfigScale = 1.0;

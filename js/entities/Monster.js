@@ -292,11 +292,11 @@ class Monster {
     }
 
     dropHealthOrbs() {
-        const dropChance = this.type === 'boss' ? 0.3 :
-                          this.type === 'elite' ? 0.08 : 0.03;
+        const dropChance = this.type === 'boss' ? 0.15 :
+                          this.type === 'elite' ? 0.03 : 0.01;
         const count = this.type === 'boss' ? 5 :
                      this.type === 'elite' ? 2 : 1;
-        const luckBonus = this.scene.player.luck * 0.01;
+        const luckBonus = this.scene.player.luck * 0.005;
         const finalChance = Math.min(1, dropChance + luckBonus);
 
         if (Math.random() < finalChance) {
