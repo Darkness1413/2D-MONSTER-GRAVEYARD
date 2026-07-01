@@ -186,8 +186,8 @@ body {
 /* ── 虚拟摇杆（移动端）── */
 #joystick-zone {
     position: fixed;
-    top: 100px;
-    right: 20px;
+    bottom: 60px;
+    left: 70px;
     width: 180px;
     height: 180px;
     z-index: 200;
