@@ -9,6 +9,8 @@ class GameScene extends Phaser.Scene {
 
     create() {
         this.isGameOver = false;
+        this.isPaused = false;
+        this.isJoystickConfiguring = false;
         this.elapsedTime = 0;
         this.chestRewardShowing = false;
 
@@ -45,6 +47,13 @@ class GameScene extends Phaser.Scene {
         this.joystick = { active: false, vx: 0, vy: 0 };
         if (this.isMobile) this.createJoystick();
 
+        // ESC 暂停键
+        this.escKey = this.input.keyboard.addKey('ESC');
+        this.escKey.on('down', () => this.togglePause());
+
+        // 移动端设置按钮
+        if (this.isMobile) this.createMobileSettingsButton();
+
         // 摄像机
         this.cameras.main.startFollow(this.player.sprite, true, 0.1, 0.1);
         this.cameras.main.setBounds(0, 0, GAME_CONFIG.mapWidth, GAME_CONFIG.mapHeight);
@@ -52,6 +61,9 @@ class GameScene extends Phaser.Scene {
 
         // HUD
         this.createHUD();
+
+        // 绑定暂停菜单按钮事件
+        this._bindPauseMenuEvents();
 
         // 开局提示：BOSS 出现时间
         this.showOpeningMessage();
@@ -206,16 +218,40 @@ class GameScene extends Phaser.Scene {
         zone.innerHTML = '<div id="joystick-base"><div id="joystick-thumb"></div></div>';
         document.body.appendChild(zone);
 
+        // 加载保存的摇杆配置
+        let savedConfig = null;
+        try {
+            const raw = localStorage.getItem('joystickConfig');
+            if (raw) savedConfig = JSON.parse(raw);
+        } catch (e) {
+            // localStorage 不可用
+        }
+
+        if (savedConfig) {
+            if (savedConfig.left !== undefined) zone.style.left = savedConfig.left + 'px';
+            if (savedConfig.bottom !== undefined) zone.style.bottom = savedConfig.bottom + 'px';
+            if (savedConfig.scale !== undefined && savedConfig.scale !== 1) {
+                zone.style.transform = `scale(${savedConfig.scale})`;
+            }
+        }
+
         const base = zone.querySelector('#joystick-base');
         const thumb = zone.querySelector('#joystick-thumb');
-        const baseRect = base.getBoundingClientRect();
-        const centerX = baseRect.left + baseRect.width / 2;
-        const centerY = baseRect.top + baseRect.height / 2;
+
+        // 获取base中心坐标的辅助函数（动态计算，因为zone可能被移动/缩放）
+        const getBaseCenter = () => {
+            const baseRect = base.getBoundingClientRect();
+            return {
+                x: baseRect.left + baseRect.width / 2,
+                y: baseRect.top + baseRect.height / 2,
+            };
+        };
         const maxDist = 35;
 
         const onMove = (clientX, clientY) => {
-            let dx = clientX - centerX;
-            let dy = clientY - centerY;
+            const center = getBaseCenter();
+            let dx = clientX - center.x;
+            let dy = clientY - center.y;
             const dist = Math.sqrt(dx * dx + dy * dy);
             if (dist > maxDist) {
                 dx = dx / dist * maxDist;
@@ -511,6 +547,7 @@ class GameScene extends Phaser.Scene {
 
     update(time, delta) {
         if (this.isGameOver) return;
+        if (this.isPaused) return;
         if (this.upgradeSystem.isShowing) return;
         if (this.chestRewardShowing) return;
 
@@ -522,6 +559,361 @@ class GameScene extends Phaser.Scene {
         this.updateEnemyProjectiles(time, delta);
         this.updateHealthOrbs();
         this.updateHUD();
+    }
+
+    /**
+     * 创建移动端设置按钮
+     */
+    createMobileSettingsButton() {
+        const btn = document.createElement('div');
+        btn.id = 'mobile-settings-btn';
+        btn.textContent = '⚙️';
+        document.body.appendChild(btn);
+        btn.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            this.togglePause();
+        });
+        this.mobileSettingsBtn = btn;
+    }
+
+    /**
+     * 切换暂停状态
+     */
+    togglePause() {
+        // 升级或宝箱选择时不响应暂停
+        if (this.upgradeSystem && this.upgradeSystem.isShowing) return;
+        if (this.chestRewardShowing) return;
+        // 摇杆设置模式时不响应ESC
+        if (this.isJoystickConfiguring) return;
+
+        if (this.isPaused) {
+            this.resumeGame();
+        } else {
+            this.pauseGame();
+        }
+    }
+
+    /**
+     * 暂停游戏
+     */
+    pauseGame() {
+        this.isPaused = true;
+        this.physics.pause();
+
+        const overlay = document.getElementById('pause-overlay');
+        const joystickBtn = document.getElementById('pause-joystick-btn');
+
+        // 移动端显示按键设置按钮
+        if (joystickBtn) {
+            joystickBtn.style.display = this.isMobile ? 'block' : 'none';
+        }
+        if (overlay) overlay.classList.remove('hidden');
+    }
+
+    /**
+     * 恢复游戏
+     */
+    resumeGame() {
+        this.isPaused = false;
+        this.physics.resume();
+
+        const overlay = document.getElementById('pause-overlay');
+        if (overlay) overlay.classList.add('hidden');
+    }
+
+    /**
+     * 进入摇杆设置模式
+     */
+    startJoystickConfig() {
+        this.isJoystickConfiguring = true;
+
+        // 隐藏暂停面板
+        const pauseOverlay = document.getElementById('pause-overlay');
+        if (pauseOverlay) pauseOverlay.classList.add('hidden');
+
+        // 显示摇杆设置界面
+        const configOverlay = document.getElementById('joystick-config-overlay');
+        if (configOverlay) configOverlay.classList.remove('hidden');
+
+        // 摇杆进入配置模式
+        const zone = document.getElementById('joystick-zone');
+        if (!zone) return;
+
+        zone.classList.add('config-mode');
+
+        // 保存进入配置前的状态（用于取消时恢复）
+        this._joystickConfigBackup = {
+            left: zone.style.left || '',
+            bottom: zone.style.bottom || '',
+            transform: zone.style.transform || '',
+        };
+
+        // 当前缩放值
+        this._joystickConfigScale = this._getCurrentJoystickScale();
+        this._updateJoystickScaleText();
+
+        // ── 拖拽移动 ──
+        const onDragStart = (e) => {
+            e.preventDefault();
+            const touch = e.touches[0];
+            this._joystickDragStart = {
+                x: touch.clientX,
+                y: touch.clientY,
+                left: parseFloat(zone.style.left) || 20,
+                bottom: parseFloat(zone.style.bottom) || 20,
+            };
+        };
+
+        const onDragMove = (e) => {
+            e.preventDefault();
+            if (!this._joystickDragStart) return;
+            const touch = e.touches[0];
+            const dx = touch.clientX - this._joystickDragStart.x;
+            const dy = this._joystickDragStart.y - touch.clientY; // bottom坐标系反向
+
+            let newLeft = this._joystickDragStart.left + dx;
+            let newBottom = this._joystickDragStart.bottom + dy;
+
+            // 限制在屏幕范围内
+            const zoneSize = 140 * this._joystickConfigScale;
+            newLeft = Phaser.Math.Clamp(newLeft, 0, window.innerWidth - zoneSize);
+            newBottom = Phaser.Math.Clamp(newBottom, 0, window.innerHeight - zoneSize);
+
+            zone.style.left = newLeft + 'px';
+            zone.style.bottom = newBottom + 'px';
+        };
+
+        const onDragEnd = () => {
+            this._joystickDragStart = null;
+        };
+
+        zone.addEventListener('touchstart', onDragStart);
+        zone.addEventListener('touchmove', onDragMove);
+        zone.addEventListener('touchend', onDragEnd);
+        zone.addEventListener('touchcancel', onDragEnd);
+
+        this._joystickConfigDragHandlers = { onDragStart, onDragMove, onDragEnd };
+    }
+
+    /**
+     * 保存摇杆设置
+     */
+    saveJoystickConfig() {
+        const zone = document.getElementById('joystick-zone');
+        if (!zone) return;
+
+        const left = parseFloat(zone.style.left) || 20;
+        const bottom = parseFloat(zone.style.bottom) || 20;
+        const scale = this._joystickConfigScale;
+
+        // 保存到 localStorage
+        const config = { left, bottom, scale };
+        try {
+            localStorage.setItem('joystickConfig', JSON.stringify(config));
+        } catch (e) {
+            // localStorage 不可用
+        }
+
+        this._exitJoystickConfig();
+    }
+
+    /**
+     * 取消摇杆设置（恢复进入前的状态）
+     */
+    cancelJoystickConfig() {
+        const zone = document.getElementById('joystick-zone');
+        if (zone && this._joystickConfigBackup) {
+            zone.style.left = this._joystickConfigBackup.left;
+            zone.style.bottom = this._joystickConfigBackup.bottom;
+            zone.style.transform = this._joystickConfigBackup.transform;
+
+            // 恢复缩放值
+            this._joystickConfigScale = this._getCurrentJoystickScale();
+        }
+
+        this._exitJoystickConfig();
+    }
+
+    /**
+     * 恢复默认摇杆设置
+     */
+    resetJoystickConfig() {
+        const zone = document.getElementById('joystick-zone');
+        if (!zone) return;
+
+        // 清除保存的配置
+        try {
+            localStorage.removeItem('joystickConfig');
+        } catch (e) {
+            // localStorage 不可用
+        }
+
+        // 恢复默认CSS值
+        zone.style.left = '';
+        zone.style.bottom = '';
+        zone.style.transform = '';
+
+        this._joystickConfigScale = 1.0;
+        this._updateJoystickScaleText();
+    }
+
+    /**
+     * 改变摇杆大小
+     */
+    changeJoystickScale(delta) {
+        this._joystickConfigScale = Phaser.Math.Clamp(
+            this._joystickConfigScale + delta,
+            0.6, 1.5
+        );
+
+        const zone = document.getElementById('joystick-zone');
+        if (zone) {
+            zone.style.transform = `scale(${this._joystickConfigScale})`;
+        }
+        this._updateJoystickScaleText();
+    }
+
+    /**
+     * 获取当前摇杆缩放值
+     */
+    _getCurrentJoystickScale() {
+        const zone = document.getElementById('joystick-zone');
+        if (!zone) return 1.0;
+
+        const match = (zone.style.transform || '').match(/scale\(([\d.]+)\)/);
+        return match ? parseFloat(match[1]) : 1.0;
+    }
+
+    /**
+     * 更新缩放文字
+     */
+    _updateJoystickScaleText() {
+        const text = document.getElementById('joystick-scale-text');
+        if (text) {
+            text.textContent = Math.round(this._joystickConfigScale * 100) + '%';
+        }
+    }
+
+    /**
+     * 退出摇杆设置模式
+     */
+    _exitJoystickConfig() {
+        this.isJoystickConfiguring = false;
+
+        const zone = document.getElementById('joystick-zone');
+        if (zone) {
+            zone.classList.remove('config-mode');
+
+            // 移除拖拽事件
+            if (this._joystickConfigDragHandlers) {
+                const h = this._joystickConfigDragHandlers;
+                zone.removeEventListener('touchstart', h.onDragStart);
+                zone.removeEventListener('touchmove', h.onDragMove);
+                zone.removeEventListener('touchend', h.onDragEnd);
+                zone.removeEventListener('touchcancel', h.onDragEnd);
+                this._joystickConfigDragHandlers = null;
+            }
+        }
+
+        // 隐藏设置面板
+        const configOverlay = document.getElementById('joystick-config-overlay');
+        if (configOverlay) configOverlay.classList.add('hidden');
+
+        // 重新显示暂停面板
+        const pauseOverlay = document.getElementById('pause-overlay');
+        if (pauseOverlay) pauseOverlay.classList.remove('hidden');
+    }
+
+    /**
+     * 为暂停菜单按钮绑定事件（在create中调用一次）
+     */
+    _bindPauseMenuEvents() {
+        // 游戏玩法按钮
+        const controlsBtn = document.getElementById('pause-controls-btn');
+        if (controlsBtn && !controlsBtn._bound) {
+            controlsBtn._bound = true;
+            controlsBtn.addEventListener('click', () => {
+                document.getElementById('controls-overlay').classList.remove('hidden');
+            });
+        }
+
+        // 回到主菜单按钮
+        const menuBtn = document.getElementById('pause-menu-btn');
+        if (menuBtn && !menuBtn._bound) {
+            menuBtn._bound = true;
+            menuBtn.addEventListener('click', () => {
+                // 清理暂停状态
+                const pauseOverlay = document.getElementById('pause-overlay');
+                if (pauseOverlay) pauseOverlay.classList.add('hidden');
+                this.physics.resume();
+                this.isPaused = false;
+                this.scene.start('MenuScene');
+            });
+        }
+
+        // 继续游戏按钮
+        const resumeBtn = document.getElementById('pause-resume-btn');
+        if (resumeBtn && !resumeBtn._bound) {
+            resumeBtn._bound = true;
+            resumeBtn.addEventListener('click', () => {
+                this.resumeGame();
+            });
+        }
+
+        // 按键设置按钮（移动端）
+        const joystickBtn = document.getElementById('pause-joystick-btn');
+        if (joystickBtn && !joystickBtn._bound) {
+            joystickBtn._bound = true;
+            joystickBtn.addEventListener('click', () => {
+                this.startJoystickConfig();
+            });
+        }
+
+        // 摇杆设置保存按钮
+        const saveBtn = document.getElementById('joystick-config-save');
+        if (saveBtn && !saveBtn._bound) {
+            saveBtn._bound = true;
+            saveBtn.addEventListener('click', () => {
+                this.saveJoystickConfig();
+            });
+        }
+
+        // 摇杆设置取消按钮
+        const cancelBtn = document.getElementById('joystick-config-cancel');
+        if (cancelBtn && !cancelBtn._bound) {
+            cancelBtn._bound = true;
+            cancelBtn.addEventListener('click', () => {
+                this.cancelJoystickConfig();
+            });
+        }
+
+        // 摇杆设置恢复默认按钮
+        const resetBtn = document.getElementById('joystick-config-reset');
+        if (resetBtn && !resetBtn._bound) {
+            resetBtn._bound = true;
+            resetBtn.addEventListener('click', () => {
+                this.resetJoystickConfig();
+            });
+        }
+
+        // 摇杆大小+
+        const scaleUpBtn = document.getElementById('joystick-scale-up');
+        if (scaleUpBtn && !scaleUpBtn._bound) {
+            scaleUpBtn._bound = true;
+            scaleUpBtn.addEventListener('click', () => {
+                this.changeJoystickScale(0.1);
+            });
+        }
+
+        // 摇杆大小-
+        const scaleDownBtn = document.getElementById('joystick-scale-down');
+        if (scaleDownBtn && !scaleDownBtn._bound) {
+            scaleDownBtn._bound = true;
+            scaleDownBtn.addEventListener('click', () => {
+                this.changeJoystickScale(-0.1);
+            });
+        }
     }
 
     gameOver(isVictory) {
@@ -550,5 +942,19 @@ class GameScene extends Phaser.Scene {
             if (o.sprite) o.sprite.destroy();
             if (o.glow) o.glow.destroy();
         }
+
+        // 清理移动端DOM元素
+        if (this.mobileSettingsBtn) {
+            this.mobileSettingsBtn.remove();
+            this.mobileSettingsBtn = null;
+        }
+        const joystickZone = document.getElementById('joystick-zone');
+        if (joystickZone) joystickZone.remove();
+
+        // 清理暂停和设置面板
+        const pauseOverlay = document.getElementById('pause-overlay');
+        if (pauseOverlay) pauseOverlay.classList.add('hidden');
+        const configOverlay = document.getElementById('joystick-config-overlay');
+        if (configOverlay) configOverlay.classList.add('hidden');
     }
 }

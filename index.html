@@ -34,7 +34,38 @@
         </div>
     </div>
 
-    <!-- 操作说明关闭按钮 -->
+    <!-- 暂停菜单 -->
+    <div id="pause-overlay" class="hidden">
+        <div id="pause-panel">
+            <h2>⏸️ 游戏暂停</h2>
+            <div id="pause-buttons">
+                <button id="pause-controls-btn" class="pause-btn">🎮 游戏玩法</button>
+                <button id="pause-menu-btn" class="pause-btn">🏠 回到主菜单</button>
+                <button id="pause-joystick-btn" class="pause-btn" style="display:none;">🕹️ 按键设置</button>
+                <button id="pause-resume-btn" class="pause-btn primary">▶️ 继续游戏</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 摇杆设置界面 -->
+    <div id="joystick-config-overlay" class="hidden">
+        <div id="joystick-config-panel">
+            <h2>🕹️ 按键设置</h2>
+            <p id="joystick-config-hint">拖动摇杆外框调整位置 | 使用 +/- 调整大小</p>
+            <div id="joystick-config-controls">
+                <button id="joystick-scale-down" class="config-btn">➖</button>
+                <span id="joystick-scale-text">100%</span>
+                <button id="joystick-scale-up" class="config-btn">➕</button>
+            </div>
+            <div id="joystick-config-actions">
+                <button id="joystick-config-save" class="config-btn save">✅ 保存</button>
+                <button id="joystick-config-cancel" class="config-btn">❌ 取消</button>
+                <button id="joystick-config-reset" class="config-btn reset">🔄 恢复默认</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- DOM事件绑定 -->
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             const closeBtn = document.getElementById('controls-close');
