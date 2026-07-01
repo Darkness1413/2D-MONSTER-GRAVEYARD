@@ -2,8 +2,8 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>怪物猎场 - 2D 打怪休闲游戏</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>怪物墓场 - 2D 打怪休闲游戏</title>
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -16,6 +16,33 @@
             <div id="upgrade-options"></div>
         </div>
     </div>
+
+    <!-- 操作说明弹窗 -->
+    <div id="controls-overlay" class="hidden">
+        <div id="controls-panel">
+            <h2>🎮 操作说明</h2>
+            <div id="controls-content">
+                <p><b>移动：</b>WASD / 方向键 / 移动端摇杆</p>
+                <p><b>攻击：</b>自动锁定最近敌人发射能量球</p>
+                <p><b>升级：</b>击杀怪物获得经验，升级选择强化</p>
+                <p><b>宝箱：</b>每分钟在地图随机位置出现</p>
+                <p><b>生命恢复：</b>拾取绿色生命球 / 回血技能</p>
+                <p><b>🍀 幸运值：</b>越高越易出高级技能</p>
+                <p><b>🐉 目标：</b>击杀 BOSS 即可获胜！</p>
+            </div>
+            <button id="controls-close" class="btn">关闭</button>
+        </div>
+    </div>
+
+    <!-- 操作说明关闭按钮 -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const closeBtn = document.getElementById('controls-close');
+            if (closeBtn) closeBtn.addEventListener('click', () => {
+                document.getElementById('controls-overlay').classList.add('hidden');
+            });
+        });
+    </script>
 
     <!-- Phaser 3 -->
     <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>

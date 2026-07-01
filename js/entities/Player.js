@@ -103,11 +103,12 @@ class Player {
     }
 
     /**
-     * WASD 移动
+     * WASD + 摇杆移动
      */
     handleMovement() {
         const cursors = this.scene.cursors;
         const wasd = this.scene.wasd;
+        const js = this.scene.joystick;
 
         let vx = 0;
         let vy = 0;
@@ -116,6 +117,12 @@ class Player {
         if (wasd.D.isDown || cursors.right.isDown) vx = 1;
         if (wasd.W.isDown || cursors.up.isDown) vy = -1;
         if (wasd.S.isDown || cursors.down.isDown) vy = 1;
+
+        // 移动端摇杆覆盖键盘输入
+        if (js && js.active) {
+            vx = js.vx;
+            vy = js.vy;
+        }
 
         // 归一化对角线速度
         if (vx !== 0 && vy !== 0) {

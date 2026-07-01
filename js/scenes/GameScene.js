@@ -40,6 +40,11 @@ class GameScene extends Phaser.Scene {
             D: this.input.keyboard.addKey('D'),
         };
 
+        // 移动端虚拟摇杆
+        this.isMobile = /Android|iPhone|iPad|iPod|webOS/i.test(navigator.userAgent);
+        this.joystick = { active: false, vx: 0, vy: 0 };
+        if (this.isMobile) this.createJoystick();
+
         // 摄像机
         this.cameras.main.startFollow(this.player.sprite, true, 0.1, 0.1);
         this.cameras.main.setBounds(0, 0, GAME_CONFIG.mapWidth, GAME_CONFIG.mapHeight);
@@ -190,6 +195,57 @@ class GameScene extends Phaser.Scene {
             duration: 3000, delay: 2000,
             onComplete: () => msg.destroy(),
         });
+    }
+
+    /**
+     * 创建移动端虚拟摇杆
+     */
+    createJoystick() {
+        const zone = document.createElement('div');
+        zone.id = 'joystick-zone';
+        zone.innerHTML = '<div id="joystick-base"><div id="joystick-thumb"></div></div>';
+        document.body.appendChild(zone);
+
+        const base = zone.querySelector('#joystick-base');
+        const thumb = zone.querySelector('#joystick-thumb');
+        const baseRect = base.getBoundingClientRect();
+        const centerX = baseRect.left + baseRect.width / 2;
+        const centerY = baseRect.top + baseRect.height / 2;
+        const maxDist = 35;
+
+        const onMove = (clientX, clientY) => {
+            let dx = clientX - centerX;
+            let dy = clientY - centerY;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            if (dist > maxDist) {
+                dx = dx / dist * maxDist;
+                dy = dy / dist * maxDist;
+            }
+            thumb.style.left = (45 + dx) + 'px';
+            thumb.style.top = (45 + dy) + 'px';
+            this.joystick.vx = dx / maxDist;
+            this.joystick.vy = dy / maxDist;
+        };
+
+        const onEnd = () => {
+            thumb.style.left = '45px';
+            thumb.style.top = '45px';
+            this.joystick.vx = 0;
+            this.joystick.vy = 0;
+            this.joystick.active = false;
+        };
+
+        base.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            this.joystick.active = true;
+            onMove(e.touches[0].clientX, e.touches[0].clientY);
+        });
+        base.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            if (this.joystick.active) onMove(e.touches[0].clientX, e.touches[0].clientY);
+        });
+        base.addEventListener('touchend', onEnd);
+        base.addEventListener('touchcancel', onEnd);
     }
 
     /**
