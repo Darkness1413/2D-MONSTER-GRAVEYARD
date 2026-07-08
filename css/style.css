@@ -213,8 +213,8 @@ body {
     border-radius: 50%;
     background: rgba(255,255,255,0.5);
     border: 2px solid rgba(255,255,255,0.7);
-    top: 57px;
-    left: 57px;
+    top: 45px;
+    left: 45px;
     pointer-events: none;
     transition: none;
 }

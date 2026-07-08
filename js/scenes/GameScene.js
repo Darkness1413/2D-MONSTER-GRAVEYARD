@@ -257,15 +257,15 @@ class GameScene extends Phaser.Scene {
                 dx = dx / dist * maxDist;
                 dy = dy / dist * maxDist;
             }
-            thumb.style.left = (57 + dx) + 'px';
-            thumb.style.top = (57 + dy) + 'px';
+            thumb.style.left = (45 + dx) + 'px';
+            thumb.style.top = (45 + dy) + 'px';
             this.joystick.vx = dx / maxDist;
             this.joystick.vy = dy / maxDist;
         };
 
         const onEnd = () => {
-            thumb.style.left = '57px';
-            thumb.style.top = '57px';
+            thumb.style.left = '45px';
+            thumb.style.top = '45px';
             this.joystick.vx = 0;
             this.joystick.vy = 0;
             this.joystick.active = false;
