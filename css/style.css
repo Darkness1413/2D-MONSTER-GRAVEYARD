@@ -192,6 +192,7 @@ body {
     height: 180px;
     z-index: 200;
     pointer-events: none;
+    transform-origin: bottom left;
 }
 
 #joystick-base {
